@@ -29,4 +29,4 @@ Links look like `#/inventory/differences`, so any screen can be bookmarked or se
 ## Turn on the site
 
 Repository Settings > Pages > Source "Deploy from a branch", branch `main`, folder `/ (root)`.
-The app is then at https://nickwendel.github.io/ceva_opps/.
+The app is then at https://nickwendel.github.io/CEVA_Opps/.
