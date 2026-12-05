@@ -1,11 +1,13 @@
 /* The tabs and their sub tabs. `key` is the tool key the user groups use (same keys as the current tools).
    `legacy` is the tool's folder in the current tools site: until the tool is rebuilt inside the app, the sub tab shows that page
    in a frame, so the person works in the tool without leaving the app.
+   `open` is a button inside that page the app presses once it appears, so the sub tab opens on one view of the tool.
    `status` names a file in assets/ that draws an app panel above the tool (the file status on Data upload).
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "overview", name: "Overview", blurb: "Operations overview", subs: [
-    { id: "operations", key: null, name: "Operations overview", module: "overview.js", desc: "The landing page: numbers and trends for every area, read from what the tools already save." }
+    { id: "operations", key: null, name: "Operations overview", module: "overview.js", desc: "The landing page: numbers and trends for every area, read from what the tools already save." },
+    { id: "trends", key: "transactions", name: "Trends", legacy: "transactions/", open: '#views button[data-v="trends"]', desc: "The Trends view of Warehouse transactions: lines, units and lines per hour by day or by month." }
   ] },
   { id: "inbound", name: "Inbound", blurb: "Receiving and inbound exceptions", subs: [
     { id: "dock", key: "dock", name: "Receiving dock board", legacy: "dock-board/", desc: "Trucks at the dock, door status and notices." },
