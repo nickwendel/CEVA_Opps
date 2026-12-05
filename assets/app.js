@@ -87,7 +87,9 @@ async function drawSub(t, s) {
       const mod = await import("../tools/" + s.module);
       if (current !== s) return;                    // the person moved on while it loaded
       const host = el("div");
-      showPage(host);
+      const main = $("main");
+      [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+      main.append(host);
       await mod.render(host, { Fs, fs, user, access, level: subLevel(s) });
     } catch (e) {
       console.error(e);
