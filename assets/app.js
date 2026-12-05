@@ -56,7 +56,7 @@ const FRAME_CSS = "header.top .logo-plate,header.top .brand>a,header.top .brand>
 function tidyFrame(f) {              // the app already shows the logo and Sign out, so hide the tool's own
   try { const d = f.contentDocument; if (d && d.head && !d.getElementById("opsFrame")) d.head.append(Object.assign(d.createElement("style"), { id: "opsFrame", textContent: FRAME_CSS })); } catch (_) { }
 }
-function showFrame(id, url, title) {
+function showFrame(id, url, title, head) {
   const main = $("main");
   [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
   let fr = frames.get(id);
@@ -64,13 +64,16 @@ function showFrame(id, url, title) {
     const wait = el("div", { class: "wait", text: "Loading " + title + "…" });
     const f = el("iframe", { src: url, title });
     f.addEventListener("load", () => { tidyFrame(f); wait.remove(); });
-    fr = { box: el("div", { "data-frame": id }, f, wait) };
+    const top = head ? el("div", { class: "fhead" }) : null;   // an app panel shown above the tool
+    fr = { box: el("div", { "data-frame": id }, top, el("div", { class: "fbody" }, f, wait)) };
+    if (head) head(top).then(stop => { if (frames.get(id) === fr) fr.stop = stop; else stop(); }).catch(e => console.error(e));
     frames.set(id, fr); main.append(fr.box);
   }
   fr.used = Date.now(); fr.box.hidden = false;
-  [...frames].sort((a, b) => b[1].used - a[1].used).slice(KEEP).forEach(([k, v]) => { v.box.remove(); frames.delete(k); });
+  [...frames].sort((a, b) => b[1].used - a[1].used).slice(KEEP).forEach(([k, v]) => { closeFrame(v); frames.delete(k); });
 }
-function dropFrames() { frames.forEach(v => v.box.remove()); frames.clear(); }
+function closeFrame(v) { v.box.remove(); if (v.stop) { try { v.stop(); } catch (_) { } } }
+function dropFrames() { frames.forEach(closeFrame); frames.clear(); }
 function showPage(...kids) {
   const main = $("main");
   [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
@@ -97,7 +100,8 @@ async function drawSub(t, s) {
       el("div", { class: "files" }, ...s.files.map(f => el("a", { href: LEGACY_BASE + f.file, download: "" }, f.name, el("small", { text: "Download" })))));
     return;
   }
-  showFrame(t.id + "/" + s.id, legacyUrl(s), s.name);
+  const head = s.status ? async top => (await import("./" + s.status)).mount(top, { Fs, fs }) : null;
+  showFrame(t.id + "/" + s.id, legacyUrl(s), s.name, head);
 }
 
 let current = null;

@@ -1,6 +1,7 @@
 /* The tabs and their sub tabs. `key` is the tool key the user groups use (same keys as the current tools).
    `legacy` is the tool's folder in the current tools site: until the tool is rebuilt inside the app, the sub tab shows that page
    in a frame, so the person works in the tool without leaving the app.
+   `status` names a file in assets/ that draws an app panel above the tool (the file status on Data upload).
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "overview", name: "Overview", blurb: "Site numbers and trends", subs: [
@@ -35,7 +36,7 @@ export const TABS = [
     { id: "training", key: "training", name: "Training documents", legacy: "training-docs/", desc: "The training library, with versions." }
   ] },
   { id: "admin", name: "Data and admin", blurb: "Load the SAP data, manage sign-in and people", subs: [
-    { id: "data", key: "data", name: "Data upload", legacy: "data/", desc: "Load SAP exports once for every tool and see what is loaded." },
+    { id: "data", key: "data", name: "Data upload", legacy: "data/", status: "data-status.js", desc: "Load SAP exports once for every tool and see what is loaded." },
     { id: "access", key: null, name: "Access and user groups", legacy: "access/", desc: "Your access per tool. Admins approve requests and manage people and groups." },
     { id: "templates", key: null, name: "Templates", desc: "Blank CEVA templates to download, fill in and save as your own copy.", files: [
       { name: "8D report (Word)", file: "templates/CEVA_8D_Report_Template.docx" },
