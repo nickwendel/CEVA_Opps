@@ -18,10 +18,6 @@ The repository is public. Never commit site data, names or exports here; data li
 - `assets/data-status.js` draws the file status above the Data upload tool: one card per file the tools need (SAP warehouse
   task, stock, storage bin and physical inventory exports), with when it was last loaded, by whom and from which file.
   A file loaded more than 24 hours ago shows as Aging. It follows four single documents, never a whole collection.
-- `tools/overview.js` is the Operations overview, the landing page and the first screen built inside the app. It shows a few
-  numbers and 7 day trends per area (inbound, warehouse activity, inventory, counts, audits) and the data file status.
-  It reads single summary documents, the last 7 loaded days of each daily collection and server side counts (about 40 reads),
-  keeps the result for 10 minutes, and only reads the areas the person's user group can open.
 - `assets/app.css` is the shared look: the standard dark look of the CEVA tools.
 - No build step. GitHub Pages serves the repository as it is.
 
