@@ -26,6 +26,7 @@ export function levelOf(d, group, key) {
   if (d.group) { const l = group && group.tools && group.tools[key]; return LEVELS.includes(l) ? l : "none"; }
   return legacyLevel(d, key);
 }
+export const canDo = (l, need) => LEVELS.indexOf(l) >= LEVELS.indexOf(need);
 export const hasAccount = d => !!d && (!!d.group || !!ROLE_LABEL[d.role]);
 export const isAdmin = d => !!d && (d.group === ADMIN || (!d.group && d.role === "admin"));
 export function groupLabel(d, group) {

@@ -56,14 +56,23 @@ const FRAME_CSS = "header.top .logo-plate,header.top .brand>a,header.top .brand>
 function tidyFrame(f) {              // the app already shows the logo and Sign out, so hide the tool's own
   try { const d = f.contentDocument; if (d && d.head && !d.getElementById("opsFrame")) d.head.append(Object.assign(d.createElement("style"), { id: "opsFrame", textContent: FRAME_CSS })); } catch (_) { }
 }
-function showFrame(id, url, title, head) {
+/* Opens a tool on one of its own views: presses that view's button once the tool has drawn it (it appears after sign-in). */
+function pressWhenReady(f, selector) {
+  let tries = 0;
+  const t = setInterval(() => {
+    let b = null;
+    try { b = f.contentDocument && f.contentDocument.querySelector(selector); } catch (_) { }
+    if (b) { b.click(); clearInterval(t); } else if (++tries > 100 || !f.isConnected) clearInterval(t);
+  }, 300);
+}
+function showFrame(id, url, title, head, open) {
   const main = $("main");
   [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
   let fr = frames.get(id);
   if (!fr) {
     const wait = el("div", { class: "wait", text: "Loading " + title + "…" });
     const f = el("iframe", { src: url, title });
-    f.addEventListener("load", () => { tidyFrame(f); wait.remove(); });
+    f.addEventListener("load", () => { tidyFrame(f); wait.remove(); if (open) pressWhenReady(f, open); }, { once: true });
     const top = head ? el("div", { class: "fhead" }) : null;   // an app panel shown above the tool
     fr = { box: el("div", { "data-frame": id }, top, el("div", { class: "fbody" }, f, wait)) };
     if (head) head(top).then(stop => { if (frames.get(id) === fr) fr.stop = stop; else stop(); }).catch(e => console.error(e));
@@ -87,7 +96,9 @@ async function drawSub(t, s) {
       const mod = await import("../tools/" + s.module);
       if (current !== s) return;                    // the person moved on while it loaded
       const host = el("div");
-      showPage(host);
+      const main = $("main");
+      [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+      main.append(host);
       await mod.render(host, { Fs, fs, user, access, level: subLevel(s) });
     } catch (e) {
       console.error(e);
@@ -101,7 +112,7 @@ async function drawSub(t, s) {
     return;
   }
   const head = s.status ? async top => (await import("./" + s.status)).mount(top, { Fs, fs }) : null;
-  showFrame(t.id + "/" + s.id, legacyUrl(s), s.name, head);
+  showFrame(t.id + "/" + s.id, legacyUrl(s), s.name, head, s.open);
 }
 
 let current = null;
