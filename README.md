@@ -15,6 +15,9 @@ The repository is public. Never commit site data, names or exports here; data li
   address, so the tool is already signed in. The app hides the tool's own logo and Sign out button, and keeps the last four
   tools loaded so going back to one does not read its data again.
   When a tool is rebuilt inside the app, give it `module` (a file in `tools/` that exports `render(host, ctx)`) instead.
+- `assets/data-status.js` draws the file status above the Data upload tool: one card per file the tools need (SAP warehouse
+  task, stock, storage bin and physical inventory exports), with when it was last loaded, by whom and from which file.
+  A file loaded more than 24 hours ago shows as Aging. It follows four single documents, never a whole collection.
 - `assets/app.css` is the shared look: the standard dark look of the CEVA tools.
 - No build step. GitHub Pages serves the repository as it is.
 
