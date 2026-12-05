@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CEVA Ops</title>
+<link rel="icon" href="assets/ceva-logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#/" aria-label="CEVA Logistics, overview"><img src="assets/ceva-logo.svg" alt="CEVA Logistics"></a>
+  <div class="grow"><h1>Site operations</h1></div>
+  <div class="who" id="who" hidden>
+    <span><b id="whoName"></b></span><span class="chip" id="whoGroup"></span>
+    <button class="btn quiet" id="signOut" type="button">Sign out</button>
+  </div>
+</header>
+<div class="band" aria-hidden="true"><i></i><b></b></div>
+
+<div id="loading" class="center">Loading…</div>
+
+<section id="gate" class="gate" hidden>
+  <div class="card">
+    <h2>Sign in</h2>
+    <p class="note" style="margin-top:6px">Use the same email and password as the CEVA tools.</p>
+    <form id="signInForm" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="btn primary" id="signInBtn" type="submit">Sign in</button>
+      <div class="err" id="gateMsg" role="status" aria-live="polite"></div>
+    </form>
+    <div class="links">
+      <button type="button" id="resetBtn">Forgot password</button>
+      <a id="requestLink" href="#">Request access</a>
+    </div>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <nav class="tabs" id="tabs" aria-label="Tabs"></nav>
+  <nav class="subs" id="subs" aria-label="Sub tabs" hidden></nav>
+  <main id="main" tabindex="-1"></main>
+  <footer>Tools not yet moved into this app open in the current CEVA tools site, with the same sign-in.</footer>
+</div>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
