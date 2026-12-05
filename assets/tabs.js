@@ -1,6 +1,7 @@
 /* The tabs and their sub tabs. `key` is the tool key the user groups use (same keys as the current tools).
-   `legacy` is the tool's folder in the current tools site: until the tool is moved into the app, the sub tab opens it there.
-   When a tool is moved, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
+   `legacy` is the tool's folder in the current tools site: until the tool is rebuilt inside the app, the sub tab shows that page
+   in a frame, so the person works in the tool without leaving the app.
+   When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "overview", name: "Overview", blurb: "Site numbers and trends", subs: [
     { id: "dashboard", key: "dashboard", name: "Inventory operations dashboard", legacy: "dashboard/", desc: "One page adding up differences, audits, consolidation, actions, stock on hand and cycle counts." }
@@ -36,6 +37,12 @@ export const TABS = [
   { id: "admin", name: "Data and admin", blurb: "Load the SAP data, manage sign-in and people", subs: [
     { id: "data", key: "data", name: "Data upload", legacy: "data/", desc: "Load SAP exports once for every tool and see what is loaded." },
     { id: "access", key: null, name: "Access and user groups", legacy: "access/", desc: "Your access per tool. Admins approve requests and manage people and groups." },
-    { id: "templates", key: null, name: "Templates", legacy: "#templates", desc: "Blank CEVA templates to download: 8D report, action plan, action tracker, staff meeting 4 Block." }
+    { id: "templates", key: null, name: "Templates", desc: "Blank CEVA templates to download, fill in and save as your own copy.", files: [
+      { name: "8D report (Word)", file: "templates/CEVA_8D_Report_Template.docx" },
+      { name: "8D report (Excel)", file: "templates/CEVA_8D_Report_Template.xlsx" },
+      { name: "Action plan (Word)", file: "templates/CEVA_Action_Plan_Template.docx" },
+      { name: "Inventory action tracker (Excel)", file: "templates/CEVA_Inventory_Action_Tracker.xlsx" },
+      { name: "Weekly staff meeting 4 Block (PowerPoint)", file: "templates/CEVA_Weekly_Staff_Meeting_4_Block.pptx" }
+    ] }
   ] }
 ];
