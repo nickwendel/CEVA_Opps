@@ -10,16 +10,19 @@ The repository is public. Never commit site data, names or exports here; data li
 - `index.html` is the frame: sign-in, the tab bar, the sub tabs.
 - `assets/app.js` handles sign-in, reads the person's access once per visit and draws the tabs they may see.
 - `assets/access.js` holds the user group rules (none, view, edit, full per tool). Keep it in step with the current tools.
-- `assets/tabs.js` lists the tabs and sub tabs. A sub tab with `legacy` opens the tool in the current tools site.
-  When a tool is moved into the app, give it `module` (a file in `tools/` that exports `render(main, ctx)`) instead.
-- `assets/app.css` is the shared look: CEVA Blue, CEVA Red as a marker, white, Arial.
+- `assets/tabs.js` lists the tabs and sub tabs. A sub tab with `legacy` shows the tool's page from the current tools site in a
+  frame that fills the working area, so the person works in the tool without leaving the app. Both sites share one web
+  address, so the tool is already signed in. The app hides the tool's own logo and Sign out button, and keeps the last four
+  tools loaded so going back to one does not read its data again.
+  When a tool is rebuilt inside the app, give it `module` (a file in `tools/` that exports `render(host, ctx)`) instead.
+- `assets/app.css` is the shared look: the standard dark look of the CEVA tools.
 - No build step. GitHub Pages serves the repository as it is.
 
 Links look like `#/inventory/differences`, so any screen can be bookmarked or sent.
 
 ## Phases
 
-1. Frame: sign-in, user groups, tabs, every sub tab opening the current tool (this phase).
+1. Frame: sign-in, user groups, tabs, every tab showing its tool in place (done).
 2. Data upload with the status page, shared loader, charts, Overview.
 3. Read mostly tools: transactions, differences, inventory view, cycle count resolution, part numbers, overtime.
 4. Working tools: audits, HU consolidation, count requests, action tracker, wall to wall.

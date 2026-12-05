@@ -5,7 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordRe
 import * as Fs from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { FIREBASE_CONFIG, LEGACY_BASE } from "./firebase-config.js";
 import { TABS } from "./tabs.js";
-import { loadAccess, LEVEL_LABEL, QUOTA, isQuota } from "./access.js";
+import { loadAccess, QUOTA, isQuota } from "./access.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, attrs, ...kids) => {
@@ -25,91 +25,99 @@ let user = null;
 /* ---- what this person can see ---- */
 const subLevel = s => s.key ? access.level(s.key) : "view";          // sub tabs with no key are open to every account
 const visibleSubs = t => t.subs.filter(s => subLevel(s) !== "none");
-const visibleTabs = () => TABS.filter(t => t.id === "overview" || visibleSubs(t).length);
+const visibleTabs = () => TABS.filter(t => visibleSubs(t).length);
 const legacyUrl = s => LEGACY_BASE + s.legacy;
 
 /* ---- screens ---- */
 function screen(which) { ["loading", "gate", "app"].forEach(id => show(id, id === which)); }
 function message(text, bad) { return el("div", { class: "msg" + (bad ? " bad" : ""), role: "status", text }); }
+const page = (...kids) => el("div", { class: "page" }, ...kids);
 
-function drawTabs(tabId, subId) {
-  const tabs = $("tabs"), subs = $("subs");
-  tabs.replaceChildren(...visibleTabs().map(t => {
-    const a = el("a", { href: "#/" + t.id, text: t.name });
-    if (t.id === tabId) a.setAttribute("aria-current", "page");
+function drawTabs(t, s) {
+  $("tabs").replaceChildren(...visibleTabs().map(x => {
+    const a = el("a", { href: "#/" + x.id + (last[x.id] ? "/" + last[x.id] : ""), text: x.name });   // back to the tool last used on that tab
+    if (x === t) a.setAttribute("aria-current", "page");
     return a;
   }));
-  const t = TABS.find(x => x.id === tabId), list = t && t.id !== "overview" ? visibleSubs(t) : [];
-  subs.hidden = !list.length;
-  subs.replaceChildren(...list.map(s => {
-    const a = el("a", { href: "#/" + t.id + "/" + s.id, text: s.name });
-    if (s.id === subId) a.setAttribute("aria-current", "page");
+  const list = visibleSubs(t);
+  $("subs").hidden = list.length < 2;
+  $("subs").replaceChildren(...list.map(x => {
+    const a = el("a", { href: "#/" + t.id + "/" + x.id, text: x.name });
+    if (x === s) a.setAttribute("aria-current", "page");
     return a;
   }));
 }
 
-function tile(t, s) {
-  const lvl = subLevel(s);
-  return el("a", { class: "tile", href: "#/" + t.id + "/" + s.id },
-    el("b", { text: s.name }), el("span", { text: s.desc }), s.key ? el("em", { text: LEVEL_LABEL[lvl] + " access" }) : null);
+/* ---- tools shown from the current tools site ----
+   The page sits in a frame that fills the working area. It is on the same web address as the app, so it is already signed in.
+   The last few tools opened stay loaded (hidden), so going back to one does not read its data again. */
+const KEEP = 4, frames = new Map();   // sub tab id -> {box, used}
+const FRAME_CSS = "header.top .logo-plate,header.top .brand>a,header.top .brand>img,#logoImg,#signOut{display:none!important}";
+function tidyFrame(f) {              // the app already shows the logo and Sign out, so hide the tool's own
+  try { const d = f.contentDocument; if (d && d.head && !d.getElementById("opsFrame")) d.head.append(Object.assign(d.createElement("style"), { id: "opsFrame", textContent: FRAME_CSS })); } catch (_) { }
 }
-
-function drawOverview() {
+function showFrame(id, url, title) {
   const main = $("main");
-  main.replaceChildren(
-    el("h2", { text: access.name ? "Welcome, " + access.name : "Welcome" }),
-    el("p", { class: "lead", text: "Every site tool in one place. Pick a tab, or open a tool below." }));
-  visibleTabs().forEach(t => {
-    const list = visibleSubs(t);
-    if (!list.length) return;
-    main.append(el("h3", { text: t.name }, el("small", { text: t.blurb })), el("div", { class: "grid" }, ...list.map(s => tile(t, s))));
-  });
+  [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+  let fr = frames.get(id);
+  if (!fr) {
+    const wait = el("div", { class: "wait", text: "Loading " + title + "…" });
+    const f = el("iframe", { src: url, title });
+    f.addEventListener("load", () => { tidyFrame(f); wait.remove(); });
+    fr = { box: el("div", { "data-frame": id }, f, wait) };
+    frames.set(id, fr); main.append(fr.box);
+  }
+  fr.used = Date.now(); fr.box.hidden = false;
+  [...frames].sort((a, b) => b[1].used - a[1].used).slice(KEEP).forEach(([k, v]) => { v.box.remove(); frames.delete(k); });
 }
-
-function drawTab(t) {
-  $("main").replaceChildren(
-    el("h2", { text: t.name }), el("p", { class: "lead", text: t.blurb }),
-    el("div", { class: "grid" }, ...visibleSubs(t).map(s => tile(t, s))));
+function dropFrames() { frames.forEach(v => v.box.remove()); frames.clear(); }
+function showPage(...kids) {
+  const main = $("main");
+  [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+  main.append(page(...kids));
 }
 
 async function drawSub(t, s) {
-  const main = $("main");
-  if (s.module) {                                   // a tool that has been moved into the app
-    main.replaceChildren(el("div", { class: "center", text: "Loading…" }));
+  if (s.module) {                                   // a tool rebuilt inside the app
+    showPage(el("div", { class: "center", text: "Loading…" }));
     try {
       const mod = await import("../tools/" + s.module);
-      if (location.hash !== "#/" + t.id + "/" + s.id) return;   // the person moved on while it loaded
-      main.replaceChildren();
-      await mod.render(main, { Fs, fs, user, access, level: subLevel(s) });
+      if (current !== s) return;                    // the person moved on while it loaded
+      const host = el("div");
+      showPage(host);
+      await mod.render(host, { Fs, fs, user, access, level: subLevel(s) });
     } catch (e) {
       console.error(e);
-      main.replaceChildren(message(isQuota(e) ? QUOTA : "This tool could not be opened. Reload the page to try again.", true));
+      showPage(message(isQuota(e) ? QUOTA : "This tool could not be opened. Reload the page to try again.", true));
     }
     return;
   }
-  const lvl = subLevel(s);
-  main.replaceChildren(el("div", { class: "card panel" },
-    el("h2", { text: s.name }),
-    el("p", { class: "lead", text: s.desc }),
-    s.key ? el("div", {}, "Your access: ", el("span", { class: "chip", text: LEVEL_LABEL[lvl] })) : null,
-    el("div", { class: "row" }, el("a", { class: "btn primary", href: legacyUrl(s), target: "_blank", rel: "noopener", text: "Open " + s.name })),
-    el("p", { class: "note", text: "This tool has not moved into the app yet. It opens in the current CEVA tools site in a new browser tab, already signed in." })));
+  if (s.files) {
+    showPage(el("h2", { text: s.name }), el("p", { class: "lead", text: s.desc }),
+      el("div", { class: "files" }, ...s.files.map(f => el("a", { href: LEGACY_BASE + f.file, download: "" }, f.name, el("small", { text: "Download" })))));
+    return;
+  }
+  showFrame(t.id + "/" + s.id, legacyUrl(s), s.name);
 }
 
+let current = null;
+const last = {};                                    // tab id -> the sub tab last opened there
 function route() {
   if (!access) return;
   const [tabId, subId] = location.hash.replace(/^#\/?/, "").split("/");
   const tabs = visibleTabs();
+  if (!tabs.length) { $("tabs").replaceChildren(); $("subs").hidden = true; showPage(message("Your user group does not have access to any tool yet. Ask an admin.")); return; }
   const t = tabs.find(x => x.id === tabId) || tabs[0];
-  const s = subId ? visibleSubs(t).find(x => x.id === subId) : null;
-  drawTabs(t.id, s ? s.id : "");
-  if (s) drawSub(t, s);
-  else if (t.id === "overview") drawOverview();
-  else drawTab(t);
-  if (subId && !s) $("main").prepend(message("That screen is not there, or your user group does not have access to it."));
-  document.title = (s ? s.name : t.name) + " · CEVA Ops";
+  const subs = visibleSubs(t);
+  const s = subs.find(x => x.id === subId) || subs[0];   // a tab opens straight on its first tool
+  current = s; last[t.id] = s.id;
+  drawTabs(t, s);
+  drawSub(t, s);
+  const want = "#/" + t.id + "/" + s.id;
+  if (location.hash !== want) history.replaceState(null, "", want);
+  document.title = s.name + " · CEVA Ops";
 }
-window.addEventListener("hashchange", () => { route(); $("main").focus({ preventScroll: true }); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", route);
 
 /* ---- sign-in ---- */
 const gateMsg = (text, ok) => { const m = $("gateMsg"); m.textContent = text || ""; m.classList.toggle("ok", !!ok); };
@@ -138,7 +146,7 @@ $("resetBtn").addEventListener("click", async () => {
 $("signOut").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async u => {
-  user = u; access = null;
+  user = u; access = null; current = null; dropFrames();
   show("who", !!u);
   if (!u) { $("password").value = ""; screen("gate"); return; }
   screen("loading");
@@ -152,7 +160,7 @@ onAuthStateChanged(auth, async u => {
     screen("app");
     if (!a.known) {                                 // signed in, but not approved yet
       $("tabs").replaceChildren(); $("subs").hidden = true;
-      $("main").replaceChildren(message("Your account does not have access yet. Ask for it on the access page; an admin approves it."),
+      showPage(message("Your account does not have access yet. Ask for it on the access page; an admin approves it."),
         el("a", { class: "btn primary", href: LEGACY_BASE + "access/", text: "Request access" }));
       return;
     }
@@ -162,6 +170,6 @@ onAuthStateChanged(auth, async u => {
     console.error(e);
     screen("app");
     $("tabs").replaceChildren(); $("subs").hidden = true;
-    $("main").replaceChildren(message(isQuota(e) ? QUOTA : "Your access could not be read. Check the network, then reload the page.", true));
+    showPage(message(isQuota(e) ? QUOTA : "Your access could not be read. Check the network, then reload the page.", true));
   }
 });
