@@ -5,41 +5,42 @@
    `status` names a file in assets/ that draws an app panel above the tool (the file status on Data upload).
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
-  { id: "overview", name: "Overview", blurb: "Operations overview", subs: [
-    { id: "operations", key: null, name: "Operations overview", module: "overview.js", desc: "The landing page: numbers and trends for every area, read from what the tools already save." },
+  { id: "transactions", name: "Warehouse transactions", blurb: "Tasks by day, type and hour", subs: [
+    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." }
+  ] },
+  { id: "trends", name: "Trends", blurb: "Warehouse transaction trends", subs: [
     { id: "trends", key: "transactions", name: "Trends", legacy: "transactions/", open: '#views button[data-v="trends"]', desc: "The Trends view of Warehouse transactions: lines, units and lines per hour by day or by month." }
   ] },
   { id: "inbound", name: "Inbound", blurb: "Receiving and inbound exceptions", subs: [
     { id: "dock", key: "dock", name: "Receiving dock board", legacy: "dock-board/", desc: "Trucks at the dock, door status and notices." },
     { id: "exceptions", key: "inbound", name: "Inbound exceptions", legacy: "nci-inbound/", desc: "Raise and work inbound issues with the customer." }
   ] },
-  { id: "inventory", name: "Inventory", blurb: "Stock on hand, differences, consolidation, part numbers and actions", subs: [
+  { id: "inventory", name: "Inventory", blurb: "Stock on hand, differences, part numbers and counts", subs: [
     { id: "dashboard", key: "dashboard", name: "Inventory dashboard", legacy: "dashboard/", desc: "One page adding up differences, audits, consolidation, actions, stock on hand and cycle counts." },
     { id: "view", key: "invview", name: "Inventory view", legacy: "inventory-view/", desc: "Stock on hand by location, the warehouse map and the opportunities." },
     { id: "differences", key: "differences", name: "Inventory differences", legacy: "inventory-differences/", desc: "Short and over picks from the warehouse task export, kept as a running list." },
-    { id: "consolidation", key: "consolidation", name: "HU consolidation", legacy: "consolidation/", desc: "SKUs that can go into fewer handling units, with move sheets." },
     { id: "parts", key: "parts", name: "Part number lookup", legacy: "parts/", desc: "Search the customer part number report." },
-    { id: "actions", key: "tracker", name: "Action tracker", legacy: "action-tracker/", desc: "Inventory actions, owners and due dates." }
-  ] },
-  { id: "counts", name: "Counts", blurb: "Cycle counts and the wall to wall inventory", subs: [
     { id: "resolution", key: "cyclecount", name: "Cycle count resolution", legacy: "cycle-counts/", desc: "First pass accuracy, recounts and how variances end." },
     { id: "requests", key: "countreq", name: "Cycle count requests", legacy: "count-requests/", desc: "Ask for a count and follow it to the result." },
     { id: "wall-to-wall", key: "w2w", name: "Wall to wall inventory", legacy: "wall-to-wall/", desc: "Full physical inventory: count sheets, control center and close out." }
   ] },
-  { id: "audits", name: "Audits", blurb: "Putaway and picking accuracy checks", subs: [
+  { id: "location", name: "Location maintenance", blurb: "Consolidating handling units", subs: [
+    { id: "consolidation", key: "consolidation", name: "HU consolidation", legacy: "consolidation/", desc: "SKUs that can go into fewer handling units, with move sheets." }
+  ] },
+  { id: "quality", name: "Quality", blurb: "Actions, audits and training", subs: [
+    { id: "actions", key: "tracker", name: "Action tracker", legacy: "action-tracker/", desc: "Inventory actions, owners and due dates." },
     { id: "putaway", key: "putaway", name: "Putaway audit", legacy: "putaway-audit/", desc: "Audit putaways from the goods receipt zone and record errors by associate." },
-    { id: "picking", key: "picking", name: "Picking audit", legacy: "picking-audit/", desc: "Audit picks out of storage bins and record variances by associate." }
-  ] },
-  { id: "reporting", name: "Reporting", blurb: "Warehouse transactions and overtime", subs: [
-    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." },
-    { id: "overtime", key: "overtime", name: "Overtime tracker", legacy: "overtime/", desc: "Weekly overtime hours for billing, from the Kronos export." }
-  ] },
-  { id: "people", name: "People", blurb: "The rewards board and the training library", subs: [
-    { id: "rewards", key: "rewards", name: "Rewards board", legacy: "rewards/", desc: "Points for taking part in logged activities, leaderboard and badges." },
+    { id: "picking", key: "picking", name: "Picking audit", legacy: "picking-audit/", desc: "Audit picks out of storage bins and record variances by associate." },
     { id: "training", key: "training", name: "Training documents", legacy: "training-docs/", desc: "The training library, with versions." }
   ] },
-  { id: "admin", name: "Data and admin", blurb: "Load the SAP data, manage sign-in and people", subs: [
-    { id: "data", key: "data", name: "Data upload", legacy: "data/", status: "data-status.js", desc: "Load SAP exports once for every tool and see what is loaded." },
+  { id: "people", name: "People", blurb: "The rewards board and overtime", subs: [
+    { id: "rewards", key: "rewards", name: "Rewards board", legacy: "rewards/", desc: "Points for taking part in logged activities, leaderboard and badges." },
+    { id: "overtime", key: "overtime", name: "Overtime tracker", legacy: "overtime/", desc: "Weekly overtime hours for billing, from the Kronos export." }
+  ] },
+  { id: "data", name: "Data uploads", blurb: "Load the SAP data and see what is loaded", subs: [
+    { id: "upload", key: "data", name: "Data upload", legacy: "data/", status: "data-status.js", desc: "Load SAP exports once for every tool and see what is loaded." }
+  ] },
+  { id: "admin", name: "Admin", blurb: "Sign-in, people, user groups and templates", subs: [
     { id: "access", key: null, name: "Access and user groups", legacy: "access/", desc: "Your access per tool. Admins approve requests and manage people and groups." },
     { id: "templates", key: null, name: "Templates", desc: "Blank CEVA templates to download, fill in and save as your own copy.", files: [
       { name: "8D report (Word)", file: "templates/CEVA_8D_Report_Template.docx" },
