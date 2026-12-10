@@ -8,7 +8,7 @@ import { QUOTA, isQuota } from "./access.js";
 
 const HOUR = 3600000, AGING_AFTER = 24 * HOUR;
 export const FILES = [
-  { id: "tasks", name: "SAP warehouse task export", feeds: "Warehouse transactions, Inventory differences, Putaway audit, Picking audit, picks in the Inventory view", docs: [["wt", "open"], ["invview", "picks"]] },
+  { id: "tasks", name: "SAP warehouse task export", feeds: "Warehouse transactions, Task release times, Inventory differences, Putaway audit, Picking audit, picks in the Inventory view", docs: [["wt", "open"], ["invview", "picks"]] },
   { id: "stock", name: "SAP stock export", feeds: "HU consolidation, stock on hand on the dashboard, Inventory view", docs: [["hucons", "current"], ["invview", "stock"]] },
   { id: "bins", name: "SAP storage bin export", feeds: "Inventory view locations and map", docs: [["invview", "bins"]] },
   { id: "counts", name: "SAP physical inventory export", feeds: "Cycle count resolution, cycle counts on the dashboard, count request results", docs: [["cchist", "current"], ["ccount", "current"]] }

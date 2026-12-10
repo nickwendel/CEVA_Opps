@@ -6,7 +6,8 @@
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "transactions", name: "Warehouse transactions", blurb: "Tasks by day, type and hour", subs: [
-    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." }
+    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." },
+    { id: "release-times", key: "release", name: "Task release times", legacy: "release-times/", desc: "When work is released and confirmed, by functional area, hour, weekday and shift, to line staffing up with the work." }
   ] },
   { id: "trends", name: "Trends", blurb: "Warehouse transaction trends", subs: [
     { id: "trends", key: "transactions", name: "Trends", legacy: "transactions/", open: '#views button[data-v="trends"]', desc: "The Trends view of Warehouse transactions: lines, units and lines per hour by day or by month." }
