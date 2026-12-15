@@ -32,6 +32,7 @@ export const TABS = [
     { id: "actions", key: "tracker", name: "Action tracker", legacy: "action-tracker/", desc: "Inventory actions, owners and due dates." },
     { id: "putaway", key: "putaway", name: "Putaway audit", legacy: "putaway-audit/", desc: "Audit putaways from the goods receipt zone and record errors by associate." },
     { id: "picking", key: "picking", name: "Picking audit", legacy: "picking-audit/", desc: "Audit picks out of storage bins and record variances by associate." },
+    { id: "moves", key: "moves", name: "Bin to bin move audit", legacy: "move-audit/", desc: "Audit moves from one bin to another and record errors by associate." },
     { id: "training", key: "training", name: "Training documents", legacy: "training-docs/", desc: "The training library, with versions." }
   ] },
   { id: "people", name: "People", blurb: "The rewards board and overtime", subs: [
