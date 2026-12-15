@@ -3,6 +3,7 @@
    in a frame, so the person works in the tool without leaving the app.
    `open` is a button inside that page the app presses once it appears, so the sub tab opens on one view of the tool.
    `status` names a file in assets/ that draws an app panel above the tool (the file status on Data upload).
+   `admin: true` shows the sub tab to admins only.
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "transactions", name: "Warehouse transactions", blurb: "Tasks by day, type and hour", subs: [
@@ -12,10 +13,12 @@ export const TABS = [
   { id: "trends", name: "Trends", blurb: "Warehouse transaction trends", subs: [
     { id: "trends", key: "transactions", name: "Trends", legacy: "transactions/", open: '#views button[data-v="trends"]', desc: "The Trends view of Warehouse transactions: lines, units and lines per hour by day or by month." }
   ] },
-  { id: "inbound", name: "Inbound", blurb: "Receiving, the inbound flow and non-conforming inbounds", subs: [
+  { id: "inbound", name: "Inbound", blurb: "Receiving, the inbound flow, non-conforming inbounds and labels", subs: [
     { id: "flow", key: "inflow", name: "Inbound flow", legacy: "inbound-flow/", desc: "Every inbound delivery received as a load, with its pallets, the putaway task of each one and how far the putaway is." },
     { id: "dock", key: "dock", name: "Receiving dock board", legacy: "dock-board/", desc: "Trucks at the dock, door status and notices." },
-    { id: "exceptions", key: "inbound", name: "Non-conforming inbound", legacy: "nci-inbound/", desc: "Raise and work problem inbounds, and save the over, short and damage sheet, hold notice and hold label." }
+    { id: "exceptions", key: "inbound", name: "Non-conforming inbound", legacy: "nci-inbound/", desc: "Raise and work problem inbounds, and save the over, short and damage sheet, hold notice and hold label." },
+    { id: "labels", key: "labels", name: "Pallet and box labels", legacy: "labels/", desc: "Labels for received pallets and their boxes, from the SAP exports." },
+    { id: "pick-labels", key: "picklabels", name: "Pick task labels", legacy: "pick-labels/", desc: "One label per pick task, from the Pulls and task exports." }
   ] },
   { id: "inventory", name: "Inventory", blurb: "Stock on hand, differences, part numbers and counts", subs: [
     { id: "dashboard", key: "dashboard", name: "Inventory dashboard", legacy: "dashboard/", desc: "One page adding up differences, audits, consolidation, actions, stock on hand and cycle counts." },
@@ -45,6 +48,7 @@ export const TABS = [
   ] },
   { id: "admin", name: "Admin", blurb: "Sign-in, people, user groups and templates", subs: [
     { id: "access", key: null, name: "Access and user groups", legacy: "access/", desc: "Your access per tool. Admins approve requests and manage people and groups." },
+    { id: "system-check", key: null, admin: true, name: "System check", legacy: "system-check/", desc: "Tests the rules, access, data and size behind every tool and lists what to do next." },
     { id: "templates", key: null, name: "Templates", desc: "Blank CEVA templates to download, fill in and save as your own copy.", files: [
       { name: "8D report (Word)", file: "templates/CEVA_8D_Report_Template.docx" },
       { name: "8D report (Excel)", file: "templates/CEVA_8D_Report_Template.xlsx" },
