@@ -6,14 +6,16 @@
    When a tool is rebuilt, replace `legacy` with `module` (a file in tools/ that draws the sub tab). */
 export const TABS = [
   { id: "transactions", name: "Warehouse transactions", blurb: "Tasks by day, type and hour", subs: [
-    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." }
+    { id: "transactions", key: "transactions", name: "Warehouse transactions", legacy: "transactions/", desc: "Tasks by day, type and hour from the warehouse task export." },
+    { id: "release-times", key: "release", name: "Task release times", legacy: "release-times/", desc: "When work is released and confirmed, by functional area, hour, weekday and shift, to line staffing up with the work." }
   ] },
   { id: "trends", name: "Trends", blurb: "Warehouse transaction trends", subs: [
     { id: "trends", key: "transactions", name: "Trends", legacy: "transactions/", open: '#views button[data-v="trends"]', desc: "The Trends view of Warehouse transactions: lines, units and lines per hour by day or by month." }
   ] },
-  { id: "inbound", name: "Inbound", blurb: "Receiving and inbound exceptions", subs: [
+  { id: "inbound", name: "Inbound", blurb: "Receiving, the inbound flow and non-conforming inbounds", subs: [
+    { id: "flow", key: "inflow", name: "Inbound flow", legacy: "inbound-flow/", desc: "Every inbound delivery received as a load, with its pallets, the putaway task of each one and how far the putaway is." },
     { id: "dock", key: "dock", name: "Receiving dock board", legacy: "dock-board/", desc: "Trucks at the dock, door status and notices." },
-    { id: "exceptions", key: "inbound", name: "Inbound exceptions", legacy: "nci-inbound/", desc: "Raise and work inbound issues with the customer." }
+    { id: "exceptions", key: "inbound", name: "Non-conforming inbound", legacy: "nci-inbound/", desc: "Raise and work problem inbounds, and save the over, short and damage sheet, hold notice and hold label." }
   ] },
   { id: "inventory", name: "Inventory", blurb: "Stock on hand, differences, part numbers and counts", subs: [
     { id: "dashboard", key: "dashboard", name: "Inventory dashboard", legacy: "dashboard/", desc: "One page adding up differences, audits, consolidation, actions, stock on hand and cycle counts." },
