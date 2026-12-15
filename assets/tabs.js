@@ -19,7 +19,7 @@ export const TABS = [
   ] },
   { id: "inventory", name: "Inventory", blurb: "Stock on hand, differences, part numbers and counts", subs: [
     { id: "dashboard", key: "dashboard", name: "Inventory dashboard", legacy: "dashboard/", desc: "One page adding up differences, audits, consolidation, actions, stock on hand and cycle counts." },
-    { id: "view", key: "invview", name: "Inventory view", legacy: "inventory-view/", desc: "Stock on hand by location, the warehouse map and the opportunities." },
+    { id: "view", key: "invview", name: "Inventory view", legacy: "inventory-view/", desc: "Stock on hand by location, the daily empty bin check, the warehouse map and the opportunities." },
     { id: "differences", key: "differences", name: "Inventory differences", legacy: "inventory-differences/", desc: "Short and over picks from the warehouse task export, kept as a running list." },
     { id: "parts", key: "parts", name: "Part number lookup", legacy: "parts/", desc: "Search the customer part number report." },
     { id: "resolution", key: "cyclecount", name: "Cycle count resolution", legacy: "cycle-counts/", desc: "First pass accuracy, recounts and how variances end." },
