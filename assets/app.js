@@ -23,7 +23,7 @@ let access = null;   // set after sign-in: {known, admin, name, groupName, level
 let user = null;
 
 /* ---- what this person can see ---- */
-const subLevel = s => s.key ? access.level(s.key) : "view";          // sub tabs with no key are open to every account
+const subLevel = s => s.admin && !access.admin ? "none" : s.key ? access.level(s.key) : "view";   // sub tabs with no key are open to every account, unless admin only
 const visibleSubs = t => t.subs.filter(s => subLevel(s) !== "none");
 const visibleTabs = () => TABS.filter(t => visibleSubs(t).length);
 const legacyUrl = s => LEGACY_BASE + s.legacy;
