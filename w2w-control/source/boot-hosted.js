@@ -13,7 +13,7 @@ onAuthStateChanged(auth,async u=>{unlisten();
 const nb=$("newBtn");
 const showNew=()=>{nb.hidden=!(S.isFull&&(S.bins.size||S.docs.size||S.base.length))};setInterval(showNew,1000);
 nb.addEventListener("click",async()=>{if(!S.isFull)return;
-  if(!nb.dataset.sure){nb.dataset.sure="1";nb.textContent="Press again: this removes the baseline, the count documents, the test counts and the sign-offs for everyone";setTimeout(()=>{delete nb.dataset.sure;nb.textContent="Clear everything for a new count"},6000);return}
+  if(!nb.dataset.sure){nb.dataset.sure="1";nb.textContent="Press again: this removes the baseline, the count documents, the test counts and the sign-offs of both warehouses, for everyone";setTimeout(()=>{delete nb.dataset.sure;nb.textContent="Clear everything for a new count"},6000);return}
   delete nb.dataset.sure;nb.textContent="Clear everything for a new count";
-  try{await wipe();clearAll();for(const k in have)delete have[k];redraw();toast("Everything was removed. Load the baseline for the new count.")}
+  try{await wipe();const site=S.site;clearAll();S.site=site;for(const k in have)delete have[k];redraw();toast("Everything was removed. Load the baseline for the new count.")}
   catch(e){toast(isQuota(e)?QUOTA:"It could not all be removed. Try again.",8000)}});

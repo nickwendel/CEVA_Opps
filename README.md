@@ -21,7 +21,7 @@ The repository is public. Never commit site data, names or exports here; data li
 - `w2w-control/` is the wall to wall count control (Inventory tab): CEVA's control book beside the SAP count, with progress,
   value, variances, reconciliation, Lenovo's open actions and the audit file. It lives only in this app, is open to the CEVA
   White Collar group and admins only (`ONLY` in `assets/access.js`, and the same check in the security rules), and saves to
-  the `w2wc` collection. A sub tab with `page` shows a page of this repository in a frame. `w2w-control/index.html` is built:
+  the `w2wc` collection. It holds two warehouses (US04 components, US06 finished goods), each with its own baseline, counts and sign-offs, and prints a 4 x 2 inch counted label per handling unit and location. A sub tab with `page` shows a page of this repository in a frame. `w2w-control/index.html` is built:
   change the files in `w2w-control/source/` and run `node w2w-control/source/build.js hosted .`.
 - `assets/w2w-status.js` draws that tool's file cards on Admin, File status, beside the daily files. A sub tab with `panels`
   shows app panels on a page of their own.
