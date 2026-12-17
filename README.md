@@ -18,6 +18,13 @@ The repository is public. Never commit site data, names or exports here; data li
 - `assets/data-status.js` draws the file status above the Data upload tool: one card per file the tools need (SAP warehouse
   task, stock, storage bin and physical inventory exports), with when it was last loaded, by whom and from which file.
   A file loaded more than 24 hours ago shows as Aging. It follows four single documents, never a whole collection.
+- `w2w-control/` is the wall to wall count control (Inventory tab): CEVA's control book beside the SAP count, with progress,
+  value, variances, reconciliation, Lenovo's open actions and the audit file. It lives only in this app, is open to the CEVA
+  White Collar group and admins only (`ONLY` in `assets/access.js`, and the same check in the security rules), and saves to
+  the `w2wc` collection. A sub tab with `page` shows a page of this repository in a frame. `w2w-control/index.html` is built:
+  change the files in `w2w-control/source/` and run `node w2w-control/source/build.js hosted .`.
+- `assets/w2w-status.js` draws that tool's file cards on Admin, File status, beside the daily files. A sub tab with `panels`
+  shows app panels on a page of their own.
 - `assets/app.css` is the shared look: the standard dark look of the CEVA tools.
 - No build step. GitHub Pages serves the repository as it is.
 

@@ -23,10 +23,11 @@ let access = null;   // set after sign-in: {known, admin, name, groupName, level
 let user = null;
 
 /* ---- what this person can see ---- */
-const subLevel = s => s.admin && !access.admin ? "none" : s.key ? access.level(s.key) : "view";   // sub tabs with no key are open to every account, unless admin only
+// sub tabs with no key are open to every account, unless admin only; `any` shows the sub tab to whoever has one of those tools
+const subLevel = s => s.admin && !access.admin ? "none" : s.any ? (s.any.some(k => access.level(k) !== "none") ? "view" : "none") : s.key ? access.level(s.key) : "view";
 const visibleSubs = t => t.subs.filter(s => subLevel(s) !== "none");
 const visibleTabs = () => TABS.filter(t => visibleSubs(t).length);
-const legacyUrl = s => LEGACY_BASE + s.legacy;
+const legacyUrl = s => s.page || LEGACY_BASE + s.legacy;   // `page` is a tool page inside this app, `legacy` one in the current tools site
 
 /* ---- screens ---- */
 function screen(which) { ["loading", "gate", "app"].forEach(id => show(id, id === which)); }
@@ -65,9 +66,16 @@ function pressWhenReady(f, selector) {
     if (b) { b.click(); clearInterval(t); } else if (++tries > 100 || !f.isConnected) clearInterval(t);
   }, 300);
 }
-function showFrame(id, url, title, head, open) {
+/* Hides the frames and removes the page that was showing, stopping whatever that page was listening to. */
+let pageStops = [];
+function clearMain() {
   const main = $("main");
+  pageStops.forEach(stop => { try { stop(); } catch (_) { } }); pageStops = [];
   [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+  return main;
+}
+function showFrame(id, url, title, head, open) {
+  const main = clearMain();
   let fr = frames.get(id);
   if (!fr) {
     const wait = el("div", { class: "wait", text: "Loading " + title + "…" });
@@ -84,8 +92,7 @@ function showFrame(id, url, title, head, open) {
 function closeFrame(v) { v.box.remove(); if (v.stop) { try { v.stop(); } catch (_) { } } }
 function dropFrames() { frames.forEach(closeFrame); frames.clear(); }
 function showPage(...kids) {
-  const main = $("main");
-  [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+  const main = clearMain();
   main.append(page(...kids));
 }
 
@@ -96,8 +103,7 @@ async function drawSub(t, s) {
       const mod = await import("../tools/" + s.module);
       if (current !== s) return;                    // the person moved on while it loaded
       const host = el("div");
-      const main = $("main");
-      [...main.children].forEach(c => { if (c.dataset.frame) c.hidden = true; else c.remove(); });
+      const main = clearMain();
       main.append(host);
       await mod.render(host, { Fs, fs, user, access, level: subLevel(s) });
     } catch (e) {
@@ -109,6 +115,17 @@ async function drawSub(t, s) {
   if (s.files) {
     showPage(el("h2", { text: s.name }), el("p", { class: "lead", text: s.desc }),
       el("div", { class: "files" }, ...s.files.map(f => el("a", { href: LEGACY_BASE + f.file, download: "" }, f.name, el("small", { text: "Download" })))));
+    return;
+  }
+  if (s.panels) {                                   // app panels on a page of their own (the file status on Admin)
+    const boxes = s.panels.filter(p => !p.key || access.level(p.key) !== "none").map(p => ({ p, host: el("div") }));
+    showPage(el("h2", { text: s.name }), el("p", { class: "lead", text: s.desc }), ...boxes.map(b => el("section", { class: "panel" }, el("h3", { text: b.p.title }), b.host)));
+    for (const b of boxes) {
+      try {
+        const stop = (await import("./" + b.p.file)).mount(b.host, { Fs, fs });
+        if (current === s) pageStops.push(stop); else stop();
+      } catch (e) { console.error(e); b.host.replaceChildren(message("This panel could not be opened. Reload the page to try again.", true)); }
+    }
     return;
   }
   const head = s.status ? async top => (await import("./" + s.status)).mount(top, { Fs, fs }) : null;
@@ -161,7 +178,7 @@ $("resetBtn").addEventListener("click", async () => {
 $("signOut").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async u => {
-  user = u; access = null; current = null; dropFrames();
+  user = u; access = null; current = null; dropFrames(); clearMain();
   show("who", !!u);
   if (!u) { $("password").value = ""; screen("gate"); return; }
   screen("loading");
