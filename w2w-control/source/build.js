@@ -9,6 +9,7 @@ const P=sb?{STYLE:rd("style.css"),LOGO:"data:image/png;base64,"+fs.readFileSync(
     TAG:'<span class="devtag">Sandbox</span>',DEVBAR:rd("devbar-sandbox.html").split("__HUB__").join(hub),KEPT:"What you load is kept in this browser until you reload the sample.","/*STORE*/":rd("store-sandbox.js"),"/*BOOT*/":rd("boot-sandbox.js")}
   :{STYLE:rd("style.css"),LOGO:"../assets/ceva-logo-whitered.png",META:'<link rel="icon" href="../assets/ceva-logo.svg" type="image/svg+xml">',TAG:"",DEVBAR:rd("devbar-hosted.html"),
     KEPT:"What you load is saved for everyone who has this tool. Replacing the baseline needs full access.","/*STORE*/":rd("store-hosted.js"),"/*BOOT*/":rd("boot-hosted.js")};
+P.LABELLOGO=rd("label-logo.txt").trim();   // the black CEVA logo of the label tools, safe on a thermal printer
 let h=rd("page.tpl.html");
 for(const k in P){const m=k[0]==="/"?k:"__"+k+"__";if(!h.includes(m))throw new Error("marker missing: "+m);h=h.split(m).join(P[k])}
 if(/__[A-Z]+__/.test(h))throw new Error("marker left: "+h.match(/__[A-Z]+__/)[0]);
