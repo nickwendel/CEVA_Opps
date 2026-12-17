@@ -39,6 +39,7 @@ dialog.wide{max-width:min(980px,96vw);width:96vw}
       <div><h1 class="b-title">Wall to wall count control__TAG__</h1><div class="status-line" id="status"></div></div>
     </div>
     <div class="controls">
+      <div class="segm" id="siteSeg" role="group" aria-label="Warehouse"></div>
       <button type="button" class="btn" id="xlsBtn">Export the audit workbook</button>
     </div>
   </header>
@@ -89,6 +90,17 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
         <div class="scroll"><table id="tOpp"></table></div></div></section>
   </div>
 
+  <div class="panels" id="vLabels" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Counted labels</h2><span class="p-count" id="cLb"></span><span class="p-page">One label per handling unit in a location, once SAP shows the count as complete</span></header>
+      <div class="p-body">
+        <p class="hint">A label confirms a count that stands in SAP: it matches the book quantity, or it differs and is waiting to be posted. Locations still open, waiting on a recount or with no count task get no label. A location counted with no handling unit gets one label for the location. Labels are 4 x 2 inches for the Zebra ZD421: in the print window pick the printer, margins none, scale 100.</p>
+        <div class="tools"><select class="inp sel" id="lbZone" aria-label="Zone"></select><select class="inp sel" id="lbDay" aria-label="Count day"></select>
+          <div class="segm" id="lbShow" role="group" aria-label="Show"><button type="button" data-s="new">Not printed yet</button><button type="button" data-s="all">All</button></div>
+          <input class="inp" id="lbQ" type="search" placeholder="Find a location, handling unit or part" style="flex:1 1 14em">
+          <button type="button" class="btn" id="lbAll">Tick all shown</button><button type="button" class="btn primary" id="lbPrint">Print labels</button></div>
+        <div class="scroll"><table id="tLb"></table></div><p class="hint" id="lbNote" style="margin-top:.8em"></p></div></section>
+  </div>
+
   <div class="panels" id="vLenovo" style="margin-top:1.2em" hidden>
     <div class="empty" id="lvEmpty" hidden></div>
     <div id="lvBody" hidden>
@@ -133,7 +145,7 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
   <div class="panels" id="vData" style="margin-top:1.2em" hidden>
     <section class="b-panel"><header class="p-head"><h2>Data</h2><span class="p-page">Files are read in this browser</span></header>
       <div class="p-body">
-        <p class="hint">Four files drive everything. Load the <b>storage bin export</b>, the <b>stock export</b> and the <b>cost file</b> once, at the freeze: they are the baseline. Load the <b>physical inventory export</b> (the count documents) as often as you like while the count runs. Each load is added to what is already here, and a document that was already loaded is not counted twice. The <b>warehouse task export</b> is optional: it shows any task confirmed after the freeze. <b>Lenovo's open actions workbook</b> is optional too: it puts their open counts beside ours. __KEPT__</p>
+        <p class="hint">Four files drive everything, for the warehouse picked at the top right (the cost file and Lenovo’s workbook serve both warehouses). Load the <b>storage bin export</b>, the <b>stock export</b> and the <b>cost file</b> once, at the freeze: they are the baseline. Load the <b>physical inventory export</b> (the count documents) as often as you like while the count runs. Each load is added to what is already here, and a document that was already loaded is not counted twice. The <b>warehouse task export</b> is optional: it shows any task confirmed after the freeze. <b>Lenovo's open actions workbook</b> is optional too: it puts their open counts beside ours. __KEPT__</p>
         <div class="dropbox" id="drop" hidden><div><b>Drop SAP files here</b>, one or several. Each is recognised by its columns.</div>
           <label class="btn primary">Choose files<input type="file" id="file" accept=".xlsx,.xls" multiple></label></div>
         <div class="files" id="fileBox"></div>
@@ -161,6 +173,17 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
 </form></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<div id="printArea"></div>
+<style>#printArea{display:none}
+.pg{width:4in;height:2in;overflow:hidden;break-after:page;page-break-after:always;break-inside:avoid;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
+.pg:last-child{break-after:auto;page-break-after:auto}
+.lb{box-sizing:border-box;width:4in;height:2in;padding:.09in .12in;display:flex;flex-direction:column;gap:.03in}
+.lb1{display:flex;align-items:center;gap:.1in;border-bottom:.02in solid #000;padding-bottom:.03in}.lb1 b{font-size:11pt}.lb1 span{font-size:7pt;flex:1}.lb1 i{font:900 15pt Arial;font-style:normal;border:.025in solid #000;padding:0 .08in}
+.lb2{display:flex;gap:.14in;flex:1;min-height:0}.lb2>div{flex:1;min-width:0;display:flex;flex-direction:column}.lb2 small{font-size:5.5pt;letter-spacing:.5px}.lb2 b{font-size:14pt;line-height:1.05;white-space:nowrap}.bc{flex:1;min-height:.3in;margin-top:.02in}.bc rect{fill:#000}
+.lb3{display:flex;justify-content:space-between;font:700 10pt Arial;white-space:nowrap}.lb4{display:flex;justify-content:space-between;font-size:6.5pt;white-space:nowrap;overflow:hidden}
+@page{size:4in 2in;margin:0}
+@media print{html,body{background:#fff!important;margin:0!important;padding:0!important}body>*:not(#printArea){display:none!important}html body>#printArea{display:block!important}}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script type="module">
 /* Wall to wall count control. The count itself is done in SAP on physical inventory documents. This page is the control
@@ -169,7 +192,7 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
    Built from one template into the sandbox page (a sample, kept in the browser) and the CEVA Ops page (sign-in, saved for the team). */
 const RACK=/^([A-Z0-9]+)-(\d+)-([A-Z])(\d+)$/,MAX_SHOW=400;
 const S={bins:new Map(),base:[],cost:new Map(),docs:new Map(),loads:[],files:{bins:"",stock:"",counts:"",cost:"",tasks:"",lenovo:""},start:0,off:new Set(),offSet:false,
-  view:"center",M:null,tasks:null,tests:[],signs:{},lenovo:null,lSite:"",lProc:"Physical Count",canEdit:true,isFull:true,hosted:false,myName:"",fmeta:{},fZone:"",fStat:"",fQ:"",vSeg:"var",vQ:"",rSeg:"off",busy:"",sample:true};
+  view:"center",M:null,tasks:null,tests:[],signs:{},lenovo:null,lSite:"",lProc:"Physical Count",site:"US04",lbZone:"",lbDay:"",lbShow:"new",lbQ:"",lbSel:new Set(),canEdit:true,isFull:true,hosted:false,myName:"",fmeta:{},fZone:"",fStat:"",fQ:"",vSeg:"var",vQ:"",rSeg:"off",busy:"",sample:true};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const str=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n||200);
@@ -217,10 +240,10 @@ function readFile(bytes,name){
   if(A.length<2)throw new Error("empty");
   const H=A[0].map(norm),col=n=>H.indexOf(n),iB=col("storage bin"),iP=col("product");
   if(col("physical inventory document")>=0&&col("physical inventory status")>=0){
-    const iDoc=col("physical inventory document"),iC=col("counter"),iBk=col("book quantity"),iCt=col("counted quantity"),iDf=col("difference quantity"),iRef=col("reference physical inventory document"),iSt=col("physical inventory status"),iTy=col("stock type"),iDt=col("count date"),iTm=col("count time"),iDs=col("product short description"),rows=[];
+    const iDoc=col("physical inventory document"),iC=col("counter"),iBk=col("book quantity"),iCt=col("counted quantity"),iDf=col("difference quantity"),iRef=col("reference physical inventory document"),iSt=col("physical inventory status"),iTy=col("stock type"),iDt=col("count date"),iTm=col("count time"),iDs=col("product short description"),iHu=col("handling unit"),iHh=col("higher-level handling unit"),rows=[];
     if(iB<0||iP<0||iBk<0||iCt<0)throw new Error("unknown");
     for(let i=1;i<A.length;i++){const r=A[i],doc=str(r[iDoc],20),b=up(r[iB]);if(!doc||!b)continue;const who=iC>=0?str(r[iC],40):"",st=up(r[iSt]);
-      rows.push([doc,b,up(r[iP]),who,qty(r[iBk])||0,qty(r[iCt])||0,iDf>=0?(qty(r[iDf])||0):r3((qty(r[iCt])||0)-(qty(r[iBk])||0)),iRef>=0?str(r[iRef],20):"",st,iTy>=0?up(r[iTy]):"",who&&st!=="ACTI"&&iDt>=0?when(r[iDt],iTm>=0?r[iTm]:0):0,iDs>=0?str(r[iDs],60):""])}
+      rows.push([doc,b,up(r[iP]),who,qty(r[iBk])||0,qty(r[iCt])||0,iDf>=0?(qty(r[iDf])||0):r3((qty(r[iCt])||0)-(qty(r[iBk])||0)),iRef>=0?str(r[iRef],20):"",st,iTy>=0?up(r[iTy]):"",who&&st!=="ACTI"&&iDt>=0?when(r[iDt],iTm>=0?r[iTm]:0):0,iDs>=0?str(r[iDs],60):"",(iHu>=0&&str(r[iHu],24))||(iHh>=0&&str(r[iHh],24))||""])}
     return {kind:"counts",name,rows}}
   if(col("warehouse task")>=0&&col("source storage bin")>=0&&col("destination bin")>=0){
     const c=n=>col(n),iW=c("warehouse task"),iS=c("source storage bin"),iD=c("destination bin"),iSt=c("warehouse task status"),iCd=c("confirmation date"),iCt=c("confirmation time"),iQ=c("act dest qty alt uom"),iQ0=c("src trgt qty auom"),iY=c("whse process type"),iBy=c("confirmed by"),rows=[];
@@ -242,8 +265,20 @@ function setStock(rows,name){const M=new Map();rows.forEach(r=>{const k=r[0]+"|"
   S.base=[...M.values()];S.files.stock=name;S.offSet=false;return cnt(S.base.length,"stock line")}
 function setTasks(rows,name){const keep=rows.filter(r=>r[5]==="C"&&r[6]>0),tk=r=>r[0]+"|"+r[1]+"|"+r[2]+"|"+r[3]+"|"+r[4]+"|"+r[6],M=new Map((S.tasks||[]).map(r=>[tk(r),r]));keep.forEach(r=>M.set(tk(r),r));S.tasks=[...M.values()];S.files.tasks=name;return cnt(keep.length,"confirmed task")}
 function setLenovo(x,name){S.lenovo={snap:x.snap,sum:x.sum,rows:x.rows};S.files.lenovo=name;return cnt(x.sum.length,"site and process total")+", snapshot "+(x.snap?new Date(x.snap).toLocaleDateString("en-US"):"date not found")}
+/* Two warehouses, each with its own baseline, count documents, count start, test counts and sign-offs. The one on screen lives
+   in S; the other waits in W. The cost file and Lenovo's workbook serve both. */
+const SITES=[["US04","US04 components"],["US06","US06 finished goods"]],W={},OWN=["bins","stock","counts","tasks"];
+const blank=()=>({bins:new Map(),base:[],docs:new Map(),loads:[],tasks:null,start:0,off:new Set(),offSet:false,tests:[],signs:{},files:{},fmeta:{}});
+const pickOwn=o=>{const x={};OWN.forEach(k=>{if(o&&o[k])x[k]=o[k]});return x};
+function stash(){const w=W[S.site]=blank();for(const k of ["bins","base","docs","loads","tasks","start","off","offSet","tests","signs"])w[k]=S[k];w.files=pickOwn(S.files);w.fmeta=pickOwn(S.fmeta)}
+function unstash(site){const w=W[site]||blank();S.site=site;for(const k of ["bins","base","docs","loads","tasks","start","off","offSet","tests","signs"])S[k]=w[k];
+  S.files=Object.assign({bins:"",stock:"",counts:"",tasks:""},w.files,{cost:S.files.cost||"",lenovo:S.files.lenovo||""});const f=pickOwn(w.fmeta);if(S.fmeta.cost)f.cost=S.fmeta.cost;if(S.fmeta.lenovo)f.lenovo=S.fmeta.lenovo;S.fmeta=f;delete W[site]}
+function setSite(site){if(site===S.site)return;stash();unstash(site);S.lbSel=new Set();S.fZone="";S.lbZone="";build();if(!S.bins.size&&!S.base.length&&!S.docs.size)S.view="data";render()}
+/* a warehouse as plain data, for saving, and back */
+function dump(site){const w=site===S.site?S:(W[site]||blank());return {bins:[...w.bins].map(([b,v])=>[b,v.t]),base:w.base,docs:[...w.docs.values()],loads:w.loads,tasks:w.tasks,start:w.start||0,off:[...w.off],offSet:!!w.offSet,tests:w.tests,signs:w.signs,files:pickOwn(w.files),fmeta:pickOwn(w.fmeta)}}
+function into(site){if(site===S.site)return S;return W[site]||(W[site]=blank())}
 const mark=(k,n)=>{S.fmeta[k]={file:S.files[k],at:Date.now(),byName:S.myName,n}};
-function clearAll(){S.lenovo=null;S.fmeta={};S.bins=new Map();S.base=[];S.cost=new Map();S.docs=new Map();S.loads=[];S.files={bins:"",stock:"",counts:"",cost:"",tasks:"",lenovo:""};S.tasks=null;S.tests=[];S.signs={};S.start=0;S.off=new Set();S.offSet=false}
+function clearAll(){for(const k in W)delete W[k];S.lenovo=null;S.fmeta={};S.bins=new Map();S.base=[];S.cost=new Map();S.docs=new Map();S.loads=[];S.files={bins:"",stock:"",counts:"",cost:"",tasks:"",lenovo:""};S.tasks=null;S.tests=[];S.signs={};S.start=0;S.off=new Set();S.offSet=false}
 function setCost(rows,name){rows.forEach(r=>{const o=S.cost.get(r[0]);if(!(o>=r[1]))S.cost.set(r[0],r[1])});S.files.cost=name;return cnt(S.cost.size,"part")+" with a cost"}
 /* Count documents. The lines of one document for one location, part number and stock type (one per handling unit) are added
    together. A group that is already here is replaced by the file's version unless the one held is further along (a later count
@@ -251,10 +286,11 @@ function setCost(rows,name){rows.forEach(r=>{const o=S.cost.get(r[0]);if(!(o>=r[
 const RANK={ACTI:0,COUN:1,RECO:2,DELE:2};
 function addCounts(rows,name){const G=new Map();
   rows.forEach(r=>{const k=r[0]+"|"+r[1]+"|"+r[2]+"|"+r[9];let g=G.get(k);
-    if(!g){G.set(k,{k,doc:r[0],b:r[1],p:r[2],who:r[3],book:r[4],cnt:r[5],diff:r[6],ref:r[7],st:r[8],s:r[9],ts:r[10],d:r[11],n:1})}
-    else{g.book=r3(g.book+r[4]);g.cnt=r3(g.cnt+r[5]);g.diff=r3(g.diff+r[6]);g.n++;if(!g.who)g.who=r[3];if(r[10]>g.ts)g.ts=r[10];if(!g.ref)g.ref=r[7]}});
+    if(!g){G.set(k,{k,doc:r[0],b:r[1],p:r[2],who:r[3],book:r[4],cnt:r[5],diff:r[6],ref:r[7],st:r[8],s:r[9],ts:r[10],d:r[11],n:1,hu:r[12]?[r[12]]:[]})}
+    else{g.book=r3(g.book+r[4]);g.cnt=r3(g.cnt+r[5]);g.diff=r3(g.diff+r[6]);g.n++;if(!g.who)g.who=r[3];if(r[10]>g.ts)g.ts=r[10];if(!g.ref)g.ref=r[7];if(r[12]&&!g.hu.includes(r[12])&&g.hu.length<40)g.hu.push(r[12])}});
   let add=0,chg=0,keep=0;
   G.forEach((g,k)=>{const o=S.docs.get(k);if(!o){S.docs.set(k,g);add++;return}
+    if(g.hu.length&&!(o.hu&&o.hu.length))o.hu=g.hu;   // counts saved before handling units were kept pick them up from a new load
     if(o.ts>g.ts||(o.ts===g.ts&&(RANK[o.st]||0)>(RANK[g.st]||0))){keep++;return}
     if(o.st===g.st&&o.ts===g.ts&&same(o.cnt,g.cnt)&&same(o.book,g.book)&&o.who===g.who){keep++;return}
     S.docs.set(k,g);chg++});
@@ -271,7 +307,7 @@ async function takeFiles(list){if(!S.canEdit)return;const out=[],kinds=new Set()
       else if(x.kind==="lenovo"){out.push(f.name+": "+setLenovo(x,f.name)+".");mark("lenovo",x.rows.length);S.fmeta.lenovo.snap=x.snap;kinds.add("lenovo")}
       else{out.push(f.name+": "+addCounts(x.rows,f.name)+".");mark("counts",S.docs.size);kinds.add("docs")}}
     catch(e){out.push(f.name+(e.message==="empty"?" has no lines.":" is not one of these files, so it was not used."))}}
-  build();render();if(kinds.size)persist(...kinds,"meta");toast(out.join(" ")+(S.start?"":" Set the freeze date and time under Data."),10000)}
+  build();render();if(kinds.size)persist(...kinds,"meta");toast("Loaded into "+S.site+". "+out.join(" ")+(S.start?"":" Set the freeze date and time under Data."),10000)}
 async function loadSample(){S.busy="Reading the sample…";render();
   try{const R=await (await fetch("sample.json")).json(),by={b:[],s:[],c:[],k:[]};let meta={};
     R.forEach(r=>{if(r[0]==="meta")meta=r[1];else by[r[0]].push(r.slice(1))});
@@ -372,20 +408,21 @@ const stack=t=>{const n=t.n||1;return `<span class="stack">${["ok","var","reco",
 const allSigned=()=>["ic","ops","cust"].every(k=>S.signs[k]);
 function render(){const M=S.M;
   $("msg").hidden=!S.busy;$("msg").textContent=S.busy;
-  const views=[["center","Control center"],["lines","Locations",M?M.T.n:null],["value","Value and variances",M?M.T.vN:null],["recon","Reconciliation"],["lenovo","Lenovo open actions"],["audit","Audit"],["data","Data"]];
+  $("siteSeg").innerHTML=SITES.map(x=>`<button type="button" data-site="${x[0]}" aria-pressed="${S.site===x[0]}" title="${x[1]}">${x[0]}</button>`).join("");
+  const views=[["center","Control center"],["lines","Locations",M?M.T.n:null],["value","Value and variances",M?M.T.vN:null],["recon","Reconciliation"],["labels","Counted labels"],["lenovo","Lenovo open actions"],["audit","Audit"],["data","Data"]];
   $("views").innerHTML=views.map(v=>`<button type="button" class="view" role="tab" data-v="${v[0]}" aria-selected="${S.view===v[0]}">${v[1]}${v[2]!=null?` <span class="n">${fmt(v[2])}</span>`:""}</button>`).join("");
-  for(const [k,id] of [["center","vCenter"],["lines","vLines"],["value","vValue"],["recon","vRecon"],["lenovo","vLenovo"],["audit","vAudit"],["data","vData"]])$(id).hidden=S.view!==k||(!M&&k!=="data");
+  for(const [k,id] of [["center","vCenter"],["lines","vLines"],["value","vValue"],["recon","vRecon"],["labels","vLabels"],["lenovo","vLenovo"],["audit","vAudit"],["data","vData"]])$(id).hidden=S.view!==k||(!M&&k!=="data");
   if($("devText"))$("devText").textContent=S.sample?"This is a sample: SAP count documents counted since 11/1/2026, set against the 12/2/2026 6:00 PM stock snapshot and the cost file. Because that snapshot was taken after most of those counts, stock that shipped or moved in between shows up as “book changed since the freeze” and “counted, not in the baseline”. Both are far higher here than in a real count, where the baseline comes first. Nothing here touches the hosted tools or SAP."
     :"Showing the files you loaded. They are read and kept in this browser only. Nothing here touches the hosted tools or SAP.";
   if($("resetBtn")){if(!S.sample&&!$("resetBtn").dataset.sure)$("resetBtn").textContent="Drop my files, reload the sample";else if(S.sample)$("resetBtn").textContent="Reload the sample"}
   if(!M){$("stats").innerHTML="";$("status").textContent="";return}
   const T=M.T;
-  $("status").innerHTML=`<span><span class="dot ok"></span>Count started ${esc(stamp(S.start))}</span><span>${esc(cnt(M.used,"count document line"))} in this count · baseline ${esc(S.files.stock||"not loaded")}</span>`+(S.hosted&&S.fmeta.counts&&!allSigned()&&Date.now()-S.fmeta.counts.at>4*36e5?`<span><span class="dot warn"></span>Count documents were last loaded ${esc(stamp(S.fmeta.counts.at))}. Load a new physical inventory export under Data.</span>`:"");
+  $("status").innerHTML=`<span><span class="dot ok"></span>${esc(SITES.find(x=>x[0]===S.site)[1])} · count started ${esc(stamp(S.start))}</span><span>${esc(cnt(M.used,"count document line"))} in this count · baseline ${esc(S.files.stock||"not loaded")}</span>`+(S.hosted&&S.fmeta.counts&&!allSigned()&&Date.now()-S.fmeta.counts.at>4*36e5?`<span><span class="dot warn"></span>Count documents were last loaded ${esc(stamp(S.fmeta.counts.at))}. Load a new physical inventory export under Data.</span>`:"");
   $("stats").innerHTML=[["Locations complete",pct(T.bDone,T.bins),fmt(T.bDone)+" of "+fmt(T.bins)],["Lines counted",pct(T.cN,T.n),fmt(T.cN)+" of "+fmt(T.n)],
     ["No count task",fmt(T.none),T.none?pct(T.none,T.n)+" of lines, "+big(M.opps.none.v):"Every line has a document",T.none?"hot":""],
     ["Value counted",pct(T.cBv,T.bv),big(T.cBv)+" of "+big(T.bv)],["Net variance",big(T.nvV)||"$0",sgn(T.nvU)+" units"],["Absolute variance",big(T.avV)||"$0",fmt(T.avU)+" units on "+cnt(T.vN,"line"),T.vN?"warn":""]]
     .map(k=>`<div class="${k[3]||""}"><dt>${k[0]}</dt><dd>${k[1]}</dd><div class="sub">${esc(k[2])}</div></div>`).join("");
-  if(S.view==="center")drawCenter(M);if(S.view==="lines")drawLines(M);if(S.view==="value")drawValue(M);if(S.view==="recon")drawRecon(M);if(S.view==="lenovo")drawLenovo(M);if(S.view==="audit")drawAudit(M);if(S.view==="data")drawData(M);
+  if(S.view==="center")drawCenter(M);if(S.view==="lines")drawLines(M);if(S.view==="value")drawValue(M);if(S.view==="recon")drawRecon(M);if(S.view==="labels")drawLabels(M);if(S.view==="lenovo")drawLenovo(M);if(S.view==="audit")drawAudit(M);if(S.view==="data")drawData(M);
   $("note").textContent=S.view==="data"?"":"A line is one part number and stock type in one location, as SAP holds it. A location with no stock is one line. Complete means the last count stands in SAP: it matches the book quantity, or it differs and is waiting to be posted. Value is quantity times unit cost from the cost file"+(M.noCost?"; "+cnt(M.noCost,"line")+" in scope have no cost and count as $0":"")+"."}
 function drawCenter(M){const Zs=M.zones.filter(z=>!S.off.has(z.id)&&z.t.n);
   $("cAisles").textContent=cnt(Zs.length,"zone");
@@ -475,13 +512,53 @@ const DEFS=[["Baseline","The storage bin export gives every location and the sto
   ["First pass","The first count of a line since the count started matched the SAP book quantity."],
   ["Book changed since the freeze","The book quantity SAP put on the count document is not the baseline quantity, so stock moved after the baseline was taken."]];
 
+/* ---------- counted labels: one per handling unit in a location whose count stands ---------- */
+const PRN={get(){try{return JSON.parse(localStorage.getItem("w2wctl-printed-"+S.site)||"{}")}catch(_){return {}}},set(o){try{localStorage.setItem("w2wctl-printed-"+S.site,JSON.stringify(o))}catch(_){}}};
+const dayOf=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function labelList(M){const m=new Map();
+  M.L.forEach(it=>{if(it.cls!=="ok"&&it.cls!=="var")return;const g=it.last;if(!g)return;const hus=it.p&&g.b===it.b&&g.p===it.p&&g.hu&&g.hu.length?g.hu:[""];
+    hus.forEach(hu=>{const k=it.b+"|"+hu;let x=m.get(k);if(!x){x={k,b:it.b,hu,z:it.z,parts:[],ts:0,who:"",doc:"",varc:false};m.set(k,x)}
+      if(it.p&&!x.parts.some(p=>p.p===it.p))x.parts.push({p:it.p,d:it.d||"",q:hus.length===1?it.fin:null});if(g.ts>=x.ts){x.ts=g.ts;x.who=g.who;x.doc=g.doc}if(it.cls==="var")x.varc=true})});
+  /* a location label only where no handling unit label covers that location */
+  const withHu=new Set([...m.values()].filter(x=>x.hu).map(x=>x.b));
+  return [...m.values()].filter(x=>x.hu||!withHu.has(x.b)).sort((a,b)=>a.z.k<b.z.k?-1:a.z.k>b.z.k?1:a.b<b.b?-1:a.b>b.b?1:a.hu<b.hu?-1:1)}
+function drawLabels(M){const A=labelList(M),P=PRN.get(),zs=[...new Set(A.map(x=>x.z))].sort((a,b)=>a.k<b.k?-1:1),days=[...new Set(A.map(x=>dayOf(x.ts)))].sort().reverse();
+  if(S.lbZone&&!zs.some(z=>z.id===S.lbZone))S.lbZone="";if(S.lbDay&&!days.includes(S.lbDay))S.lbDay="";
+  $("lbZone").innerHTML='<option value="">Every zone</option>'+zs.map(z=>`<option value="${esc(z.id)}"${z.id===S.lbZone?" selected":""}>${esc(z.name)}</option>`).join("");
+  $("lbDay").innerHTML='<option value="">Every count day</option>'+days.map(d=>`<option value="${d}"${d===S.lbDay?" selected":""}>${d.slice(5,7)}/${d.slice(8)}/${d.slice(0,4)}</option>`).join("");
+  $("lbShow").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===S.lbShow));
+  const q=S.lbQ.trim().toUpperCase(),F=A.filter(x=>(!S.lbZone||x.z.id===S.lbZone)&&(!S.lbDay||dayOf(x.ts)===S.lbDay)&&(S.lbShow==="all"||!P[x.k])&&(!q||x.b.includes(q)||x.hu.includes(q)||x.parts.some(p=>p.p.includes(q))));
+  S.lbF=F;S.lbA=A;$("cLb").textContent=fmt(F.length);const sel=F.filter(x=>S.lbSel.has(x.k)).length;$("lbPrint").textContent=sel?"Print "+cnt(sel,"label"):"Print labels";$("lbPrint").disabled=!sel;
+  $("tLb").innerHTML="<thead><tr><th class='t'></th><th class='t'>Location</th><th class='t'>Handling unit</th><th class='t'>Part number</th><th class='t'>Description</th><th>Counted</th><th class='t'>Count</th><th class='t'>Counted on</th><th class='t'>Counter</th><th class='t'>Document</th><th class='t'>Printed</th></tr></thead><tbody>"
+    +(F.length?F.slice(0,MAX_SHOW).map(x=>`<tr><td class="t"><input type="checkbox" data-lb="${esc(x.k)}"${S.lbSel.has(x.k)?" checked":""} aria-label="Label for ${esc(x.b+" "+x.hu)}"></td><td class="t n">${esc(x.b)}</td><td class="t">${esc(x.hu)||'<span style="color:var(--muted)">None</span>'}</td><td class="t">${x.parts.length?esc(x.parts[0].p)+(x.parts.length>1?" +"+(x.parts.length-1):""):'<span style="color:var(--muted)">Empty</span>'}</td><td class="t wrap">${esc(x.parts[0]?x.parts[0].d:"")}</td><td>${x.parts.length===1&&x.parts[0].q!=null?fmt(x.parts[0].q):""}</td><td class="t"><span class="pill ${x.varc?"s1":"s3"}">${x.varc?"Variance":"Matches"}</span></td><td class="t">${esc(stamp(x.ts))}</td><td class="t">${esc(x.who)}</td><td class="t">${esc(x.doc)}</td><td class="t">${P[x.k]?esc(P[x.k]):""}</td></tr>`).join("")
+      :'<tr><td colspan="11" class="t" style="color:var(--muted)">'+(A.length?"Nothing here. Change the filters, or show All.":"No count is complete yet, so there is nothing to label.")+"</td></tr>")+"</tbody>";
+  const noHu=A.filter(x=>!x.hu).length;$("lbNote").textContent=cnt(A.length,"label")+" for the counts that stand: "+fmt(A.length-noHu)+" by handling unit and "+fmt(noHu)+" by location only (SAP gave no handling unit on the count, or the location is empty)."+(F.length>MAX_SHOW?" The list shows the first "+MAX_SHOW+"; Tick all shown takes every one that matches.":"")+" Printed marks are kept in this browser."}
+function bars(v){try{const t={};JsBarcode(t,String(v),{format:"CODE128"});const d=(t.encodings||[]).map(x=>x.data).join("");let o="",i=0;while(i<d.length){if(d[i]==="1"){let j=i;while(d[j]==="1")j++;o+=`<rect x="${i}" y="0" width="${j-i}" height="1"/>`;i=j}else i++}
+    return `<svg viewBox="0 0 ${d.length} 1" preserveAspectRatio="none" style="width:100%;height:100%;display:block" shape-rendering="crispEdges">${o}</svg>`}catch(_){return ""}}
+function labelHtml(x){const p=x.parts[0],more=x.parts.length-1,d=new Date(x.ts);
+  return `<div class="pg"><div class="lb"><div class="lb1"><b>CEVA Logistics</b><span>${esc(S.site)} · WALL TO WALL</span><i>COUNTED</i></div>
+    <div class="lb2"><div><small>LOCATION</small><b>${esc(x.b)}</b><div class="bc">${bars(x.b)}</div></div><div><small>HANDLING UNIT</small><b>${esc(x.hu||"NONE")}</b><div class="bc">${x.hu?bars(x.hu):""}</div></div></div>
+    <div class="lb3"><span>${p?esc(p.p)+(more>0?" +"+more+" more":""):"EMPTY LOCATION"}</span><span>${p&&x.parts.length===1&&p.q!=null?"QTY "+fmt(p.q):""}</span></div>
+    <div class="lb4"><span>${p?esc(p.d.slice(0,44)):""}</span></div>
+    <div class="lb4"><span>${d.toLocaleDateString("en-US")} ${d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})} · ${esc(x.who)}</span><span>DOC ${esc(x.doc)}</span></div></div></div>`}
+$("lbZone").addEventListener("change",e=>{S.lbZone=e.target.value;render()});$("lbDay").addEventListener("change",e=>{S.lbDay=e.target.value;render()});
+$("lbShow").addEventListener("click",e=>{const b=e.target.closest("button[data-s]");if(!b)return;S.lbShow=b.dataset.s;render()});
+$("lbQ").addEventListener("input",e=>{S.lbQ=e.target.value;drawLabels(S.M)});
+$("tLb").addEventListener("change",e=>{const k=e.target.dataset.lb;if(!k)return;e.target.checked?S.lbSel.add(k):S.lbSel.delete(k);drawLabels(S.M)});
+$("lbAll").addEventListener("click",()=>{const F=S.lbF||[],all=F.length&&F.every(x=>S.lbSel.has(x.k));F.forEach(x=>all?S.lbSel.delete(x.k):S.lbSel.add(x.k));drawLabels(S.M)});
+$("lbPrint").addEventListener("click",()=>{const L=(S.lbA||[]).filter(x=>S.lbSel.has(x.k));if(!L.length)return;if(typeof JsBarcode==="undefined"){toast("The barcode library did not load. Check the network, then reload the page.");return}
+  $("printArea").innerHTML=L.map(labelHtml).join("");const P=PRN.get(),now=stamp(Date.now());L.forEach(x=>{P[x.k]=now});PRN.set(P);S.lbSel=new Set();
+  toast("Sent "+cnt(L.length,"label")+" to the print window. Pick the ZD421, margins none, scale 100.",8000);setTimeout(()=>{window.print();render()},200)});
+window.addEventListener("afterprint",()=>{$("printArea").innerHTML=""});
+$("siteSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-site]");if(b)setSite(b.dataset.site)});
+
 /* ---------- Lenovo's open actions beside ours ---------- */
 function ourOpen(M){const L=M.L.filter(it=>it.cls==="open"||it.cls==="reco"),docs=new Set();let q=0;
   L.forEach(it=>{if(it.cls==="open"){(it.od||[]).forEach(d=>docs.add(d));q+=it.q}else{if(it.last)docs.add(it.last.ref||it.last.doc);q+=it.bookAt||0}});
   return {lines:L.length,docs:docs.size,q:r3(q),open:L.filter(it=>it.cls==="open").length,reco:L.filter(it=>it.cls==="reco").length}}
 function drawLenovo(M){const V=S.lenovo;$("lvEmpty").hidden=!!V;$("lvBody").hidden=!V;
   if(!V){$("lvEmpty").innerHTML="<strong>Lenovo’s open actions workbook has not been loaded</strong><span>"+(S.canEdit?"Load it under Data, the same way as the SAP files. It is recognised by its sheets.":"Someone with edit access loads it under Data.")+"</span>";return}
-  const sites=[...new Set(V.sum.map(r=>r[0]))];if(!sites.includes(S.lSite))S.lSite=sites[0];
+  const sites=[...new Set(V.sum.map(r=>r[0]))];if(!sites.includes(S.lSite))S.lSite=sites.includes(S.site)?S.site:sites[0];
   const age=t=>t&&V.snap?Math.max(0,Math.round((V.snap-t)/864e5)):null,bucket=a=>a==null?"":a>90?"90+ days":a>30?"31-90 days":"0-30 days";
   $("lvHint").textContent=(S.files.lenovo||"")+" · snapshot "+(V.snap?new Date(V.snap).toLocaleDateString("en-US"):"date not found");
   $("lvSite").innerHTML=sites.map(x=>`<button type="button" data-s="${esc(x)}" aria-pressed="${S.lSite===x}">${esc(x)}</button>`).join("");
@@ -576,7 +653,7 @@ async function saveXlsx(wb,name){const buf=XLSX.write(wb,{type:"array",bookType:
   catch(er){toast(er&&er.code==="declined"?"The file was not saved.":"The file could not be saved here.");return false}}
 $("xlsBtn").addEventListener("click",async()=>{const M=S.M;if(!M)return;const T=M.T,L=M.L,wb=XLSX.utils.book_new(),add=(name,aoa,cols)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=cols.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,name)};
   const fr=(a,b)=>b?Math.round(a/b*10000)/10000:"",acc=(v,b)=>b?Math.round(Math.max(0,1-v/b)*10000)/10000:"";
-  add("Summary",[["CEVA Logistics · Wall to wall count control"],[S.sample?"Sample data (sandbox)":S.hosted?"CEVA Ops":"Sandbox"],[],["Count started",stamp(S.start)],["Storage bin export",S.files.bins],["Stock export (baseline)",S.files.stock],["Cost file",S.files.cost],["Physical inventory export",S.files.counts],["Workbook made",stamp(Date.now())],[],
+  add("Summary",[["CEVA Logistics · Wall to wall count control"],["Warehouse",SITES.find(x=>x[0]===S.site)[1]],[S.sample?"Sample data (sandbox)":S.hosted?"CEVA Ops":"Sandbox"],[],["Count started",stamp(S.start)],["Storage bin export",S.files.bins],["Stock export (baseline)",S.files.stock],["Cost file",S.files.cost],["Physical inventory export",S.files.counts],["Workbook made",stamp(Date.now())],[],
     ["Locations in scope",T.bins],["Locations complete",T.bDone,fr(T.bDone,T.bins)],["Lines in scope",T.n],["Lines counted",T.cN,fr(T.cN,T.n)],["Lines complete",T.done,fr(T.done,T.n)],[],
     ...ORD.map(k=>[CLS[k][1],T[k],fr(T[k],T.n)]),[],["Baseline units",T.units],["Book value in scope",T.bv],["Value counted",T.cBv,fr(T.cBv,T.bv)],["Net variance units",T.nvU],["Absolute variance units",T.avU],["Net variance value",T.nvV],["Absolute variance value",T.avV],[],
     ["First pass accuracy, lines",fr(T.fp,T.fpN)],["Line accuracy now",fr(T.cN-T.vN,T.cN)],["Unit accuracy, net",acc(Math.abs(T.nvU),T.cUnits)],["Unit accuracy, absolute",acc(T.avU,T.cUnits)],["Value accuracy, net",acc(Math.abs(T.nvV),T.cBv)],["Value accuracy, absolute",acc(T.avV,T.cBv)]],[36,22,12]);

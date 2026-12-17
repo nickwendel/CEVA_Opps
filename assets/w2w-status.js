@@ -3,7 +3,9 @@
 
    The baseline (storage bins, stock, cost) is loaded once at the freeze, so it only shows as missing, never as old.
    While the count runs, the count documents age after 4 hours and the task export after 24. Lenovo's open actions workbook
-   ages 7 days after its own snapshot date. Once the count is signed off, nothing ages. */
+   ages 7 days after its own snapshot date. Once the count is signed off, nothing ages.
+   The tool holds two warehouses. US04 sits at the top level of the document and US06 under `sites`; the cost file and
+   Lenovo's workbook serve both. US06 cards appear once something has been loaded for it. */
 import { QUOTA, isQuota } from "./access.js";
 import { ago } from "./data-status.js";
 
@@ -41,10 +43,17 @@ export function mount(host, { Fs, fs }) {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   let meta, quota = false;
   host.classList.add("dstat");
+  const OWN = ["bins", "stock", "counts", "tasks"];
   function draw() {
-    const now = Date.now(), st = FILES.map(f => statusOf(f, meta, now));
-    const cards = FILES.map((f, i) => {
-      const s = st[i], m = meta && meta.fmeta && meta.fmeta[f.id];
+    const now = Date.now();
+    /* one row of cards per warehouse: [label, the facts of that warehouse, its files] */
+    const us06 = meta && meta.sites && meta.sites.US06, has06 = !!(us06 && us06.fmeta && Object.keys(us06.fmeta).length);
+    const groups = [["US04", meta, FILES]];
+    if (has06) groups.push(["US06", us06, FILES.filter(f => OWN.includes(f.id))]);
+    const list = groups.flatMap(([site, m, fs]) => fs.map(f => ({ f, m, site: has06 ? (OWN.includes(f.id) ? site + " · " : "Both warehouses · ") : "" })));
+    const st = list.map(x => statusOf(x.f, x.m, now));
+    const cards = list.map((x, i) => {
+      const f = Object.assign({}, x.f, { name: x.site + x.f.name }), s = st[i], m = x.m && x.m.fmeta && x.m.fmeta[f.id];
       const card = el("div", "dfile " + s.cls);
       const head = el("div", "dhead"); head.append(el("b", "", f.name), el("span", "dbadge", s.label));
       card.append(head);
