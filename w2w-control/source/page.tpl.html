@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Wall to Wall Count Control</title>
+__META__
+__STYLE__
+<style>
+.devbar{margin-top:1em;border:1px dashed rgba(232,163,61,.55);border-radius:8px;padding:.7rem 1rem;color:var(--muted);line-height:1.5;display:flex;flex-wrap:wrap;gap:.6em 1em;align-items:center}
+.devbar b{color:var(--warn)}.devbar p{margin:0;flex:1 1 22em;min-width:0}
+.devtag{font:700 .5em/1 var(--f);letter-spacing:.6px;text-transform:uppercase;color:var(--warn);border:1px solid rgba(232,163,61,.55);border-radius:5px;padding:.25em .45em;vertical-align:middle;margin-left:.5em}
+.aisles{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.2em,1fr));gap:.5em}
+.aisle{background:var(--row);border:1px solid var(--line);border-radius:8px;padding:.55em .65em;text-align:left;cursor:pointer;color:var(--fg);font:inherit}
+.aisle:hover{border-color:var(--accent)}
+.aisle b{display:flex;justify-content:space-between;gap:.4em;font-size:.92em}.aisle b span{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.stack{display:flex;height:.5em;border-radius:3px;overflow:hidden;background:var(--line);margin-top:.5em}
+.stack i{display:block;height:100%}
+.c-ok{background:var(--good)}.c-var{background:var(--warn)}.c-reco{background:var(--purple)}.c-del{background:#ff6b61}.c-open{background:var(--info)}.c-none{background:transparent}
+.aisle small{display:block;color:var(--faint);margin-top:.4em;font-size:.78em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:.6em;margin-bottom:1em}
+.opp button{background:var(--row);border:1px solid var(--line);border-radius:8px;padding:.8em .9em;text-align:left;cursor:pointer;color:var(--fg);font:inherit;display:flex;flex-direction:column;gap:.3em}
+.opp button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.opp .k{font:700 .72em/1.2 var(--f);letter-spacing:.5px;text-transform:uppercase;color:var(--faint)}
+.opp .v{font:800 1.5em/1 var(--f);font-variant-numeric:tabular-nums}
+.opp .s{color:var(--muted);font-size:.85em;line-height:1.35}
+td.wrap{white-space:normal;min-width:16em;color:var(--muted)}
+.hist{width:100%}
+dialog.wide{max-width:min(980px,96vw);width:96vw}
+.defs{color:var(--muted);line-height:1.55;max-width:110ch}.defs b{color:var(--fg)}
+</style>
+</head>
+<body>
+<div id="app" class="app gut">
+  <header class="top">
+    <div class="brand">
+      <div class="logo-plate"><img src="__LOGO__" alt="CEVA Logistics"></div>
+      <div><h1 class="b-title">Wall to wall count control__TAG__</h1><div class="status-line" id="status"></div></div>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn" id="xlsBtn">Export the audit workbook</button>
+    </div>
+  </header>
+__DEVBAR__  <dl class="b-stats" id="stats"></dl>
+  <div class="navrow"><div class="views" role="tablist" aria-label="Sections" id="views"></div></div>
+  <div class="msg" id="msg" hidden></div>
+
+  <div class="panels" id="vCenter" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Progress by aisle</h2><span class="p-count" id="cAisles"></span><span class="p-page">Share of count lines in each aisle. Select an aisle to see its locations.</span></header>
+      <div class="p-body"><div class="aisles" id="aisles"></div>
+        <div class="legend"><span><i class="c-ok"></i>Counted, matches</span><span><i class="c-var"></i>Counted, variance</span><span><i class="c-reco"></i>Recount pending</span><span><i class="c-del"></i>Document deleted</span><span><i class="c-open"></i>Task open</span><span><i style="background:var(--line)"></i>No count task</span></div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Aisle detail</h2><span class="p-page">Value uses the unit cost file</span></header>
+      <div class="p-body scroll"><table id="tZones"></table></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Counts by day</h2><span class="p-page">From the count date and time on each document</span></header>
+      <div class="p-body scroll"><table id="tDays"></table></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Counts by counter</h2><span class="p-page">First pass = the first count of a line matched the SAP book quantity</span></header>
+      <div class="p-body scroll"><table id="tWho"></table></div></section>
+  </div>
+
+  <div class="panels" id="vLines" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Every location and line</h2><span class="p-count" id="cLines"></span><span class="p-page" id="lnHint"></span></header>
+      <div class="p-body">
+        <div class="tools" style="margin-top:0">
+          <select class="inp sel" id="fZone" aria-label="Aisle"></select>
+          <select class="inp sel" id="fStat" aria-label="Status"></select>
+          <input class="inp" id="fQ" type="search" placeholder="Location, part number or document" aria-label="Search">
+        </div>
+        <div class="scroll"><table id="tLines"></table></div></div></section>
+  </div>
+
+  <div class="panels" id="vValue" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Value and accuracy</h2><span class="p-page" id="valHint"></span></header>
+      <div class="p-body"><div class="ag" id="valTiles"></div>
+        <div class="scroll"><table id="tAcc"></table></div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Variances</h2><span class="p-count" id="cVar"></span><span class="p-page" id="varHint"></span></header>
+      <div class="p-body">
+        <div class="tools" style="margin-top:0">
+          <div class="segm" id="varSeg" role="group" aria-label="Which lines" style="flex-wrap:wrap"></div>
+          <input class="inp" id="vQ" type="search" placeholder="Location or part number" aria-label="Search">
+        </div>
+        <div class="scroll"><table id="tVar"></table></div></div></section>
+  </div>
+
+  <div class="panels" id="vRecon" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Reconciliation opportunities</h2><span class="p-page">Select one to see its lines</span></header>
+      <div class="p-body"><div class="opp" id="opps"></div>
+        <p class="hint" id="oppText"></p>
+        <div class="scroll"><table id="tOpp"></table></div></div></section>
+  </div>
+
+  <div class="panels" id="vLenovo" style="margin-top:1.2em" hidden>
+    <div class="empty" id="lvEmpty" hidden></div>
+    <div id="lvBody" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Lenovo open actions</h2><span class="p-page" id="lvHint"></span></header>
+      <div class="p-body">
+        <div class="tools" style="margin-top:0"><div class="segm" id="lvSite" role="group" aria-label="Site"></div></div>
+        <div class="ag" id="lvTiles"></div>
+        <p class="hint" id="lvNote"></p></div></section>
+    <section class="b-panel" style="margin-top:1.2em"><header class="p-head"><h2>Open physical counts, Lenovo against our count documents</h2><span class="p-page">A gap is a prompt to look, not a proof</span></header>
+      <div class="p-body"><div class="scroll"><table id="tLvX"></table></div>
+        <p class="hint" id="lvXNote" style="margin-top:.8em"></p></div></section>
+    <section class="b-panel" style="margin-top:1.2em"><header class="p-head"><h2>Lenovo's open items by date</h2><span class="p-count" id="cLv"></span><span class="p-page">Age is as of Lenovo's snapshot date</span></header>
+      <div class="p-body">
+        <div class="tools" style="margin-top:0"><select class="inp sel" id="lvProc" aria-label="Process"></select></div>
+        <div class="scroll"><table id="tLv"></table></div></div></section>
+    </div>
+  </div>
+
+  <div class="panels" id="vAudit" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Ready to close</h2><span class="p-page" id="auHint"></span></header>
+      <div class="p-body"><ul class="checks" id="auChecks"></ul></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Freeze check</h2><span class="p-page">The system is frozen before counting, so nothing should move after the freeze</span></header>
+      <div class="p-body"><div class="ag" id="frTiles"></div>
+        <p class="hint" id="frText"></p>
+        <div class="scroll"><table id="tAfter"></table></div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Test counts</h2><span class="p-count" id="cTests"></span><span class="p-page">An independent count of a sample, compared with the count in SAP</span></header>
+      <div class="p-body">
+        <p class="hint">Two samples, the way an auditor tests a count. <b>Record to floor</b> takes lines from the count, weighted by book value, and checks the stock is there. <b>Floor to record</b> takes locations at random, empty ones included, and checks the record is right. The SAP count stays hidden until the test count is entered.</p>
+        <div class="ag" id="teTiles"></div>
+        <div class="tools" style="margin-top:0">
+          <div class="fld" style="max-width:9em"><label for="teN">Lines per sample</label><input class="inp" id="teN" type="number" min="1" max="200" value="25"></div>
+          <div class="fld" style="max-width:16em"><label for="teBy">Tested by</label><input class="inp" id="teBy" maxlength="40" autocomplete="off"></div>
+          <button type="button" class="btn primary" id="tePick" style="align-self:flex-end">Pick a sample</button>
+          <span style="margin-left:auto"></span>
+          <button type="button" class="btn ghost" id="teClear" style="align-self:flex-end">Remove the ones not tested</button>
+        </div>
+        <div class="scroll"><table id="tTests"></table></div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Sign-off</h2><span class="p-page">In the hosted tool a sign-off would be tied to the signed-in account</span></header>
+      <div class="p-body"><div class="files" id="signs" style="margin-top:0"></div></div></section>
+  </div>
+
+  <div class="panels" id="vData" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Data</h2><span class="p-page">Files are read in this browser</span></header>
+      <div class="p-body">
+        <p class="hint">Four files drive everything. Load the <b>storage bin export</b>, the <b>stock export</b> and the <b>cost file</b> once, at the freeze: they are the baseline. Load the <b>physical inventory export</b> (the count documents) as often as you like while the count runs. Each load is added to what is already here, and a document that was already loaded is not counted twice. The <b>warehouse task export</b> is optional: it shows any task confirmed after the freeze. <b>Lenovo's open actions workbook</b> is optional too: it puts their open counts beside ours. __KEPT__</p>
+        <div class="dropbox" id="drop" hidden><div><b>Drop SAP files here</b>, one or several. Each is recognised by its columns.</div>
+          <label class="btn primary">Choose files<input type="file" id="file" accept=".xlsx,.xls" multiple></label></div>
+        <div class="files" id="fileBox"></div>
+        <div class="setrow">
+          <div class="fld" style="max-width:20em"><label for="sStart">Freeze and count start (earlier counts are ignored)</label><input class="inp" id="sStart" type="datetime-local"></div>
+          <button type="button" class="btn ghost" id="newBtn" hidden>Clear everything for a new count</button>
+        </div>
+        <p class="hint">A zone is one aisle. Locations outside the aisles (docks, staging, system locations) are grouped by SAP storage type. These and aisles 50 and up are not physical, so they start out of scope.</p>
+        <div class="scroll"><table id="tScope"></table></div>
+        <h3 style="margin:1.4em 0 .5em;font-size:1em">Loads</h3>
+        <div class="scroll"><table id="tLoads"></table></div>
+      </div></section>
+    <section class="b-panel"><header class="p-head"><h2>How the numbers are worked out</h2></header>
+      <div class="p-body defs" id="defs"></div></section>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+
+<dialog id="dDlg" class="wide" aria-labelledby="dTitle"><form method="dialog" class="dlg">
+  <h2 id="dTitle"></h2>
+  <div class="facts" id="dFacts"></div>
+  <div class="escroll"><table id="dRows" class="hist"></table></div>
+  <p class="hint" id="dNote" style="margin:0"></p>
+  <div class="row"><button class="btn primary" value="cancel" type="submit">Close</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+/* Wall to wall count control. The count itself is done in SAP on physical inventory documents. This page is the control
+   book beside it: a frozen baseline (every location, the book quantity and the unit cost) is compared with the count documents,
+   so each location has a status, a value and, where it differs, a reason to look at.
+   Built from one template into the sandbox page (a sample, kept in the browser) and the CEVA Ops page (sign-in, saved for the team). */
+const RACK=/^([A-Z0-9]+)-(\d+)-([A-Z])(\d+)$/,MAX_SHOW=400;
+const S={bins:new Map(),base:[],cost:new Map(),docs:new Map(),loads:[],files:{bins:"",stock:"",counts:"",cost:"",tasks:"",lenovo:""},start:0,off:new Set(),offSet:false,
+  view:"center",M:null,tasks:null,tests:[],signs:{},lenovo:null,lSite:"",lProc:"Physical Count",canEdit:true,isFull:true,hosted:false,myName:"",fmeta:{},fZone:"",fStat:"",fQ:"",vSeg:"var",vQ:"",rSeg:"off",busy:"",sample:true};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const str=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n||200);
+const norm=s=>String(s==null?"":s).toLowerCase().replace(/\s+/g," ").trim();
+const up=v=>String(v==null?"":v).trim().toUpperCase();
+const r3=n=>Math.round((+n||0)*1000)/1000,r2=n=>Math.round((+n||0)*100)/100;
+const fmt=n=>(+n||0).toLocaleString("en-US",{maximumFractionDigits:3});
+const sgn=n=>(n>0?"+":"")+fmt(n);
+const pct=(a,b)=>b?(Math.floor(a/b*1000)/10).toFixed(1)+"%":"n/a";
+const cnt=(n,w,pl)=>fmt(n)+" "+(n===1?w:pl||w+"s");
+const qty=v=>{if(v===""||v==null)return null;const n=typeof v==="number"?v:Number(String(v).replace(/,/g,"").trim());return Number.isFinite(n)?r3(n):null};
+const same=(a,b)=>Math.abs((+a||0)-(+b||0))<1e-6;
+const stamp=t=>t?new Date(t).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+const money=v=>v==null||!isFinite(v)?"":(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",Math.abs(v)>=1000?{maximumFractionDigits:0}:{minimumFractionDigits:2,maximumFractionDigits:2});
+const big=v=>{if(v==null||!isFinite(v))return "";const a=Math.abs(v),s=v<0?"-":"";return a>=1e9?s+"$"+(a/1e9).toFixed(2)+"B":a>=1e6?s+"$"+(a/1e6).toFixed(2)+"M":a>=1e4?s+"$"+(a/1e3).toFixed(0)+"K":money(v)};
+const smon=v=>(v>0?"+":"")+money(v);
+let toastT;function toast(t,keep){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);if(keep!==true)toastT=setTimeout(()=>e.hidden=true,typeof keep==="number"?keep:6000)}
+const pnorm=p=>String(p==null?"":p).toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^0+(?=.)/,"");
+const costOf=p=>{const v=S.cost.get(pnorm(p));return typeof v==="number"&&v>0?v:null};
+const bar=(a,b)=>`<span class="pbar"><i style="width:${b?Math.round(a/b*100):0}%"></i></span>`;
+
+/* ---------- reading the SAP files ---------- */
+/* SAP dates come out of Excel as a day number and a fraction of a day. Both are site local time. */
+function when(d,t){let ms=null;
+  if(typeof d==="number"&&d>20000){const u=new Date(Math.round((Math.floor(d)-25569)*864e5));ms=new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate()).getTime();if(d%1)ms+=Math.round((d%1)*864e5)}
+  else if(typeof d==="string"&&d.trim()){const m=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(d.trim()),x=m?new Date(+m[3],+m[1]-1,+m[2]).getTime():Date.parse(d);if(!isNaN(x))ms=x}
+  if(ms==null)return 0;
+  if(typeof t==="number")ms+=Math.round((t%1)*864e5);else if(typeof t==="string"){const m=/^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t.trim());if(m)ms+=(+m[1]*3600+ +m[2]*60+ +(m[3]||0))*1000}
+  return ms}
+/* Lenovo's open actions workbook: the overview sheet (01_) gives the snapshot date and the totals by site and process, the
+   detail sheet (02_) gives one row per date with the open quantity. */
+function readLenovo(wb,name){const sh=p=>{const n=wb.SheetNames.find(x=>x.startsWith(p));return n?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",raw:true}):null},O=sh("01_"),D=sh("02_");
+  if(!O||!D)return null;const head=(A,need)=>A.findIndex(r=>need.every(n=>r.some(c=>norm(c).startsWith(n))));
+  const hd=head(D,["site","process","open quantity"]),ho=head(O,["site","process","open quantity"]);if(hd<0||ho<0)return null;
+  const ci=(r,n)=>r.findIndex(c=>norm(c).startsWith(n)),H=D[hd],iS=ci(H,"site"),iP=ci(H,"process"),iT=ci(H,"subtype"),iD=ci(H,"reference date"),iQ=ci(H,"open quantity"),rows=[];
+  for(let i=hd+1;i<D.length;i++){const r=D[i],site=str(r[iS],12);if(!site)continue;rows.push([site,str(r[iP],40),iT>=0?str(r[iT],30):"",iD>=0?when(r[iD]):0,qty(r[iQ])||0])}
+  const G=O[ho],g=n=>ci(G,n),jS=g("site"),jP=g("process"),jN=g("open documents"),jQ=g("open quantity"),j3=g(">30d"),j9=g(">90d"),jO=g("oldest"),jT=g("data note"),sum=[];
+  for(let i=ho+1;i<O.length;i++){const r=O[i],site=str(r[jS],12);if(!site||!str(r[jP]))break;const num=v=>typeof v==="number"?v:qty(v);
+    sum.push([site,str(r[jP],40),jN>=0?num(r[jN]):null,num(r[jQ])||0,j3>=0?num(r[j3])||0:0,j9>=0?num(r[j9])||0:0,jO>=0?num(r[jO]):null,jT>=0?str(r[jT],80):""])}
+  let snap=0;O.some(r=>{const k=r.findIndex(c=>norm(c)==="snapshot date");if(k>=0){snap=when(r[k+1]);return true}});
+  if(!sum.length||!rows.length)return null;return {kind:"lenovo",name,rows,sum,snap}}
+function readFile(bytes,name){
+  const wb=XLSX.read(bytes,{type:"array"}),LV=readLenovo(wb,name);if(LV)return LV;
+  const ws=wb.Sheets[wb.SheetNames[0]],A=ws?XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true}):[];
+  if(A.length<2)throw new Error("empty");
+  const H=A[0].map(norm),col=n=>H.indexOf(n),iB=col("storage bin"),iP=col("product");
+  if(col("physical inventory document")>=0&&col("physical inventory status")>=0){
+    const iDoc=col("physical inventory document"),iC=col("counter"),iBk=col("book quantity"),iCt=col("counted quantity"),iDf=col("difference quantity"),iRef=col("reference physical inventory document"),iSt=col("physical inventory status"),iTy=col("stock type"),iDt=col("count date"),iTm=col("count time"),iDs=col("product short description"),rows=[];
+    if(iB<0||iP<0||iBk<0||iCt<0)throw new Error("unknown");
+    for(let i=1;i<A.length;i++){const r=A[i],doc=str(r[iDoc],20),b=up(r[iB]);if(!doc||!b)continue;const who=iC>=0?str(r[iC],40):"",st=up(r[iSt]);
+      rows.push([doc,b,up(r[iP]),who,qty(r[iBk])||0,qty(r[iCt])||0,iDf>=0?(qty(r[iDf])||0):r3((qty(r[iCt])||0)-(qty(r[iBk])||0)),iRef>=0?str(r[iRef],20):"",st,iTy>=0?up(r[iTy]):"",who&&st!=="ACTI"&&iDt>=0?when(r[iDt],iTm>=0?r[iTm]:0):0,iDs>=0?str(r[iDs],60):""])}
+    return {kind:"counts",name,rows}}
+  if(col("warehouse task")>=0&&col("source storage bin")>=0&&col("destination bin")>=0){
+    const c=n=>col(n),iW=c("warehouse task"),iS=c("source storage bin"),iD=c("destination bin"),iSt=c("warehouse task status"),iCd=c("confirmation date"),iCt=c("confirmation time"),iQ=c("act dest qty alt uom"),iQ0=c("src trgt qty auom"),iY=c("whse process type"),iBy=c("confirmed by"),rows=[];
+    for(let i=1;i<A.length;i++){const r=A[i],st=iSt>=0?up(r[iSt]):"",tc=st==="C"&&iCd>=0?when(r[iCd],iCt>=0?r[iCt]:0):0;
+      rows.push([str(r[iW],20),up(r[iS]),up(r[iD]),iP>=0?up(r[iP]):"",(iQ>=0&&qty(r[iQ]))||(iQ0>=0&&qty(r[iQ0]))||0,st,tc,iY>=0?str(r[iY],8):"",iBy>=0?str(r[iBy],40):""])}
+    return {kind:"tasks",name,rows}}
+  const iU=col("unit cost"),iM=col("material number")>=0?col("material number"):col("material");
+  if(iU>=0&&iM>=0&&iB<0){const rows=[];for(let i=1;i<A.length;i++){const p=pnorm(A[i][iM]),v=qty(A[i][iU]);if(p&&v>0)rows.push([p,v])}return {kind:"cost",name,rows}}
+  const iQ=col("quantity"),iT=col("storage type");
+  if(iB>=0&&iP>=0&&iQ>=0){const iD=col("product short description"),iS=col("stock type"),rows=[];
+    for(let i=1;i<A.length;i++){const r=A[i],b=up(r[iB]),p=up(r[iP]),q=qty(r[iQ]);if(!b||!p||q==null||q<=0)continue;rows.push([b,iT>=0?up(r[iT]):"",p,iD>=0?str(r[iD],60):"",q,iS>=0?up(r[iS]):""])}
+    if(!rows.length)throw new Error("empty");return {kind:"stock",name,rows,noType:iS<0}}
+  if(iB>=0&&iT>=0&&col("empty storage bin")>=0){const rows=[];for(let i=1;i<A.length;i++){const b=up(A[i][iB]);if(b)rows.push([b,up(A[i][iT])])}return {kind:"bins",name,rows}}
+  throw new Error("unknown")}
+
+/* ---------- taking data in (the sample and loaded files use the same steps) ---------- */
+function setBins(rows,name){S.bins=new Map();rows.forEach(r=>{if(!S.bins.has(r[0]))S.bins.set(r[0],{t:r[1]})});S.files.bins=name;S.offSet=false;return cnt(S.bins.size,"location")}
+function setStock(rows,name){const M=new Map();rows.forEach(r=>{const k=r[0]+"|"+r[2]+"|"+r[5];let x=M.get(k);if(x)x.q=r3(x.q+r[4]);else M.set(k,{b:r[0],t:r[1],p:r[2],d:r[3],q:r[4],s:r[5]})});
+  S.base=[...M.values()];S.files.stock=name;S.offSet=false;return cnt(S.base.length,"stock line")}
+function setTasks(rows,name){const keep=rows.filter(r=>r[5]==="C"&&r[6]>0),tk=r=>r[0]+"|"+r[1]+"|"+r[2]+"|"+r[3]+"|"+r[4]+"|"+r[6],M=new Map((S.tasks||[]).map(r=>[tk(r),r]));keep.forEach(r=>M.set(tk(r),r));S.tasks=[...M.values()];S.files.tasks=name;return cnt(keep.length,"confirmed task")}
+function setLenovo(x,name){S.lenovo={snap:x.snap,sum:x.sum,rows:x.rows};S.files.lenovo=name;return cnt(x.sum.length,"site and process total")+", snapshot "+(x.snap?new Date(x.snap).toLocaleDateString("en-US"):"date not found")}
+const mark=(k,n)=>{S.fmeta[k]={file:S.files[k],at:Date.now(),byName:S.myName,n}};
+function clearAll(){S.lenovo=null;S.fmeta={};S.bins=new Map();S.base=[];S.cost=new Map();S.docs=new Map();S.loads=[];S.files={bins:"",stock:"",counts:"",cost:"",tasks:"",lenovo:""};S.tasks=null;S.tests=[];S.signs={};S.start=0;S.off=new Set();S.offSet=false}
+function setCost(rows,name){rows.forEach(r=>{const o=S.cost.get(r[0]);if(!(o>=r[1]))S.cost.set(r[0],r[1])});S.files.cost=name;return cnt(S.cost.size,"part")+" with a cost"}
+/* Count documents. The lines of one document for one location, part number and stock type (one per handling unit) are added
+   together. A group that is already here is replaced by the file's version unless the one held is further along (a later count
+   time, or the same time and a later status), so an older export never undoes a newer one. */
+const RANK={ACTI:0,COUN:1,RECO:2,DELE:2};
+function addCounts(rows,name){const G=new Map();
+  rows.forEach(r=>{const k=r[0]+"|"+r[1]+"|"+r[2]+"|"+r[9];let g=G.get(k);
+    if(!g){G.set(k,{k,doc:r[0],b:r[1],p:r[2],who:r[3],book:r[4],cnt:r[5],diff:r[6],ref:r[7],st:r[8],s:r[9],ts:r[10],d:r[11],n:1})}
+    else{g.book=r3(g.book+r[4]);g.cnt=r3(g.cnt+r[5]);g.diff=r3(g.diff+r[6]);g.n++;if(!g.who)g.who=r[3];if(r[10]>g.ts)g.ts=r[10];if(!g.ref)g.ref=r[7]}});
+  let add=0,chg=0,keep=0;
+  G.forEach((g,k)=>{const o=S.docs.get(k);if(!o){S.docs.set(k,g);add++;return}
+    if(o.ts>g.ts||(o.ts===g.ts&&(RANK[o.st]||0)>(RANK[g.st]||0))){keep++;return}
+    if(o.st===g.st&&o.ts===g.ts&&same(o.cnt,g.cnt)&&same(o.book,g.book)&&o.who===g.who){keep++;return}
+    S.docs.set(k,g);chg++});
+  S.files.counts=name;S.loads.unshift({at:Date.now(),name,lines:rows.length,groups:G.size,add,chg,keep});S.loads.length=Math.min(S.loads.length,30);
+  return cnt(rows.length,"count line")+": "+fmt(add)+" new, "+fmt(chg)+" updated, "+fmt(keep)+" already here"}
+async function takeFiles(list){if(!S.canEdit)return;const out=[],kinds=new Set();
+  for(const f of list){try{const x=readFile(new Uint8Array(await f.arrayBuffer()),f.name);
+      if(S.sample){clearAll();S.sample=false}
+      if((x.kind==="bins"||x.kind==="stock")&&!S.isFull){out.push(f.name+" was not used: the baseline (storage bins and stock) is loaded by someone with full access.");continue}
+      if(x.kind==="bins"){out.push(f.name+": "+setBins(x.rows,f.name)+".");mark("bins",S.bins.size);kinds.add("base")}
+      else if(x.kind==="stock"){out.push(f.name+": "+setStock(x.rows,f.name)+(x.noType?" (no Stock Type column, so stock types cannot be told apart)":"")+".");mark("stock",S.base.length);kinds.add("base")}
+      else if(x.kind==="cost"){out.push(f.name+": "+setCost(x.rows,f.name)+".");mark("cost",S.cost.size);kinds.add("cost")}
+      else if(x.kind==="tasks"){out.push(f.name+": "+setTasks(x.rows,f.name)+".");mark("tasks",S.tasks.length);kinds.add("tasks")}
+      else if(x.kind==="lenovo"){out.push(f.name+": "+setLenovo(x,f.name)+".");mark("lenovo",x.rows.length);S.fmeta.lenovo.snap=x.snap;kinds.add("lenovo")}
+      else{out.push(f.name+": "+addCounts(x.rows,f.name)+".");mark("counts",S.docs.size);kinds.add("docs")}}
+    catch(e){out.push(f.name+(e.message==="empty"?" has no lines.":" is not one of these files, so it was not used."))}}
+  build();render();if(kinds.size)persist(...kinds,"meta");toast(out.join(" ")+(S.start?"":" Set the freeze date and time under Data."),10000)}
+async function loadSample(){S.busy="Reading the sample…";render();
+  try{const R=await (await fetch("sample.json")).json(),by={b:[],s:[],c:[],k:[]};let meta={};
+    R.forEach(r=>{if(r[0]==="meta")meta=r[1];else by[r[0]].push(r.slice(1))});
+    clearAll();try{const t=JSON.parse(localStorage.getItem("w2wctl-sample")||"null");if(t){S.tests=t.tests||[];S.signs=t.signs||{}}}catch(_){}
+    setBins(by.b,meta.bins);setStock(by.s,meta.stock);setCost(by.k,meta.cost);
+    addCounts(by.c.map(r=>{const x=r.slice();x[10]=r[10]?Date.parse(r[10]):0;return x}),meta.counts);
+    S.start=Date.parse(meta.start);S.sample=true;S.busy="";build();render()}
+  catch(e){S.busy="The sample could not be read. Load your own files under Data.";render()}}
+
+/*STORE*/
+/* ---------- the model: every baseline line and what the count documents say about it ---------- */
+const CLS={none:["s0","No count task","SAP has no count document for this line since the count started"],open:["so","Task open","A count document exists and has not been counted"],
+  reco:["s2","Recount pending","The last count was sent for a recount that has not been counted yet"],del:["p1","Document deleted","The last count is on a deleted document, so it does not stand"],
+  var:["s1","Counted, variance","Counted, and the count differs from the SAP book quantity"],ok:["s3","Counted, matches","Counted, and the count equals the SAP book quantity"]};
+const ORD=["none","open","del","reco","var","ok"];
+function zoneOf(Z,b,t){const m=RACK.exec(b);let id,name,k;
+  if(m){id="A"+m[1];const num=/^\d+$/.test(m[1]);name=num?"Aisle "+m[1]:m[1];k=num?"0"+m[1].padStart(6,"0"):"1"+m[1]}else{id="T"+t;name="Other, type "+(t||"none");k="2"+t}
+  let z=Z.get(id);if(!z){z={id,name,k,rack:!!m,phys:!!m&&!(/^\d+$/.test(m[1])&&+m[1]>=50)};Z.set(id,z)}return z}
+function build(){
+  const Z=new Map(),items=new Map(),byBin=new Map(),stocked=new Set();
+  const add=it=>{it.ev=[];it.open=0;it.del0=0;items.set(it.k,it);let a=byBin.get(it.b);if(!a){a=[];byBin.set(it.b,a)}a.push(it);return it};
+  S.base.forEach(r=>{const t=(S.bins.get(r.b)||{}).t||r.t;add({k:r.b+"|"+r.p+"|"+r.s,b:r.b,t,p:r.p,d:r.d,s:r.s,q:r.q,z:zoneOf(Z,r.b,t)});stocked.add(r.b)});
+  S.bins.forEach((v,b)=>{if(!stocked.has(b))add({k:b+"||",b,t:v.t,p:"",d:"",s:"",q:0,empty:true,z:zoneOf(Z,b,v.t)})});
+  if(!S.offSet){S.off=new Set();Z.forEach(z=>{if(!z.phys)S.off.add(z.id)});S.offSet=true}
+  /* which documents belong to this count: counted on or after the start, or, for documents with no count yet, numbered at or
+     after the first document counted since the start */
+  const G=[...S.docs.values()],counted=g=>!!g.who&&g.ts>0&&g.st!=="ACTI";let first=Infinity;
+  G.forEach(g=>{if(counted(g)&&g.ts>=S.start&&+g.doc<first)first=+g.doc});
+  const inWin=g=>counted(g)?g.ts>=S.start:+g.doc>=first,hasProd=new Set();
+  G.forEach(g=>{if(g.p&&inWin(g))hasProd.add(g.doc+"|"+g.b)});
+  let used=0;
+  G.forEach(g=>{if(!inWin(g))return;if(!g.p&&hasProd.has(g.doc+"|"+g.b))return;used++;
+    const k=g.b+"|"+g.p+"|"+(g.p?g.s:"");let it=items.get(k);
+    if(!it){const bn=S.bins.get(g.b),t=bn?bn.t:"";it=add({k,b:g.b,t,p:g.p,d:g.d,s:g.p?g.s:"",q:0,extra:true,noBin:!bn,z:zoneOf(Z,g.b,t)})}
+    if(!it.d&&g.d)it.d=g.d;
+    if(counted(g))it.ev.push(g);else if(g.st==="ACTI"){it.open++;(it.od=it.od||[]).push(g.doc)}else it.del0++});
+  const setCls=it=>{it.ev.sort((a,b)=>a.ts-b.ts||(+a.doc)-(+b.doc));const n=it.ev.length,l=n?it.ev[n-1]:null;
+    it.cls=!l?(it.open?"open":"none"):l.st==="COUN"?(same(l.diff,0)?"ok":"var"):l.st==="RECO"?"reco":"del";
+    it.fin=l?l.cnt:null;it.diff=l?l.diff:null;it.bookAt=l?l.book:null;it.first=n?same(it.ev[0].diff,0):null;it.last=l;
+    it.chg=!!l&&!it.extra&&!same(l.book,it.q);it.note=""};
+  items.forEach(setCls);
+  /* empty locations: a location SAP counted as empty covers the baseline lines in it, and stock found in a location the
+     baseline had as empty means that location was counted */
+  byBin.forEach(L=>{const X=L.find(it=>it.extra&&!it.p),E=L.find(it=>it.empty);
+    if(X){const rest=L.filter(it=>it!==X);if(rest.length){rest.forEach(it=>{if(it.ev.length||it.extra)return;it.cls=X.cls;it.via=X;it.last=X.last;it.fin=X.ev.length?0:null;it.diff=X.ev.length?0:null;it.bookAt=X.ev.length?0:null;it.first=X.first;it.open=X.open;
+          it.chg=X.ev.length>0&&!same(it.q,0);it.note="SAP showed this location as empty when it was counted"});
+        items.delete(X.k);L.splice(L.indexOf(X),1)}}
+    if(E&&!E.ev.length){const O=L.filter(it=>it!==E&&it.ev.length);if(O.length){E.cls="ok";E.via=O[0];E.last=O[O.length-1].last;E.fin=0;E.diff=0;E.bookAt=0;E.first=true;E.note="Stock was found here, see the found lines"}
+      else if(L.some(it=>it!==E&&it.open)){E.cls="open"}}});
+  /* stock type double keying: one part in one location on two or more stock types, with the whole quantity keyed on each line */
+  const grp=new Map();items.forEach(it=>{if(!it.p||it.diff==null)return;const k=it.b+"|"+it.p;if(!grp.has(k))grp.set(k,[]);grp.get(k).push(it)});
+  grp.forEach(L=>{if(L.length<2)return;const tot=r3(L.reduce((a,x)=>a+x.bookAt,0)),hit=L.filter(x=>same(x.fin,tot)&&!same(x.bookAt,tot)&&tot>0);
+    if(hit.length>=2)L.forEach(x=>{x.dk=true;x.dkTot=tot})});
+  /* a document line for a part the baseline does not have here, with nothing on the books and nothing counted, says nothing */
+  items.forEach((it,k)=>{if(it.extra&&it.p&&it.ev.length&&it.ev.every(g=>same(g.book,0)&&same(g.cnt,0))){items.delete(k);const B=byBin.get(it.b);B.splice(B.indexOf(it),1)}});
+  const all=[...items.values()];
+  all.forEach(it=>{it.on=!S.off.has(it.z.id);it.cost=it.p?costOf(it.p):null;it.bv=it.cost==null?0:r2(it.cost*it.q);it.vv=it.cost==null||it.diff==null?0:r2(it.cost*it.diff);it.counted=it.ev.length>0||!!it.via&&it.cls!=="open"&&it.cls!=="none";it.aisle=it.z.name});
+  const L=all.filter(it=>it.on).sort((a,b)=>a.z.k<b.z.k?-1:a.z.k>b.z.k?1:a.b<b.b?-1:a.b>b.b?1:a.p<b.p?-1:1);
+  const zones=[...Z.values()].filter(z=>all.some(it=>it.z===z)).sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
+  zones.forEach(z=>{const A=all.filter(it=>it.z===z);z.bins=new Set(A.map(it=>it.b)).size;z.lines=A.length;z.bv=A.reduce((a,x)=>a+x.bv,0);z.t=sum(A.filter(it=>!S.off.has(z.id)))});
+  const zoneOn=b=>{const bn=S.bins.get(b);if(!bn&&!RACK.test(b))return false;const m=RACK.exec(b);return !S.off.has(m?"A"+m[1]:"T"+bn.t)};
+  const after=(S.tasks||[]).filter(r=>r[6]>S.start&&(zoneOn(r[1])||zoneOn(r[2]))).sort((a,b)=>a[6]-b[6]);
+  S.M={L,zones,after,byK:new Map(L.map(it=>[it.k,it])),T:sum(L),used,total:G.length,opps:opps(L),noCost:L.filter(it=>it.p&&it.cost==null&&!it.extra).length};
+  $("sStart").value=S.start?new Date(S.start-new Date(S.start).getTimezoneOffset()*6e4).toISOString().slice(0,16):""}
+function sum(L){const t={n:L.length,bins:0,bDone:0,bTouched:0,units:0,bv:0,cN:0,cUnits:0,cBv:0,fp:0,fpN:0,nvU:0,avU:0,nvV:0,avV:0,vN:0,extra:0};ORD.forEach(k=>t[k]=0);
+  const B=new Map();
+  for(const it of L){t[it.cls]++;if(it.extra)t.extra++;else{t.units+=it.q;t.bv+=it.bv}
+    let b=B.get(it.b);if(!b){b={done:true,any:false};B.set(it.b,b)}if(it.counted)b.any=true;if(!(it.cls==="ok"||it.cls==="var"))b.done=false;
+    if(it.counted){t.cN++;if(!it.extra){t.cUnits+=it.q;t.cBv+=it.bv}if(it.first!=null){t.fpN++;if(it.first)t.fp++}
+      if(it.diff){t.vN++;t.nvU+=it.diff;t.avU+=Math.abs(it.diff);t.nvV+=it.vv;t.avV+=Math.abs(it.vv)}}}
+  t.bins=B.size;B.forEach(b=>{if(b.done)t.bDone++;if(b.any)t.bTouched++});t.done=t.ok+t.var;
+  for(const k of ["units","cUnits","nvU","avU"])t[k]=r3(t[k]);for(const k of ["bv","cBv","nvV","avV"])t[k]=r2(t[k]);return t}
+
+/* ---------- reconciliation opportunities ---------- */
+function opps(L){const O={};
+  /* the same part over in one location and short in another: pair exact quantities first, then the largest with the largest */
+  const P=new Map();L.forEach(it=>{if(!it.p||!it.diff||it.dk||!it.counted)return;if(!P.has(it.p))P.set(it.p,{up:[],dn:[]});P.get(it.p)[it.diff>0?"up":"dn"].push({it,q:Math.abs(it.diff)})});
+  const pairs=[];P.forEach((g,p)=>{if(!g.up.length||!g.dn.length)return;
+    g.up.forEach(u=>{const d=g.dn.find(d=>d.q>0&&same(d.q,u.q));if(d){pairs.push({p,u:u.it,d:d.it,q:u.q,exact:true});u.q=0;d.q=0}});
+    const U=g.up.filter(x=>x.q>0).sort((a,b)=>b.q-a.q),D=g.dn.filter(x=>x.q>0).sort((a,b)=>b.q-a.q);let i=0,j=0;
+    while(i<U.length&&j<D.length){const q=Math.min(U[i].q,D[j].q);pairs.push({p,u:U[i].it,d:D[j].it,q,exact:false});U[i].q=r3(U[i].q-q);D[j].q=r3(D[j].q-q);if(U[i].q<=0)i++;if(D[j].q<=0)j++}});
+  pairs.forEach(x=>{x.v=x.u.cost==null?0:r2(x.u.cost*x.q)});pairs.sort((a,b)=>b.v-a.v||b.q-a.q);
+  O.off={rows:pairs,n:pairs.length,u:r3(pairs.reduce((a,x)=>a+x.q,0)),v:r2(pairs.reduce((a,x)=>a+x.v,0))};
+  const pick=(f,val)=>{const R=L.filter(f);return {rows:R.sort((a,b)=>Math.abs(val(b))-Math.abs(val(a))),n:R.length,u:r3(R.reduce((a,x)=>a+Math.abs(x.diff||0),0)),v:r2(R.reduce((a,x)=>a+Math.abs(val(x)),0))}};
+  O.dk=pick(it=>it.dk,it=>it.vv);
+  O.chg=pick(it=>it.chg,it=>it.cost==null?0:it.cost*(it.bookAt-it.q));
+  O.del=pick(it=>it.cls==="del",it=>it.vv);
+  O.reco=pick(it=>it.cls==="reco",it=>it.vv);
+  O.none=pick(it=>it.cls==="none"&&!it.empty,it=>it.bv);O.none.u=r3(O.none.rows.reduce((a,x)=>a+x.q,0));
+  O.noneE=pick(it=>it.cls==="none"&&it.empty,()=>0);
+  O.extra=pick(it=>it.extra&&it.counted&&it.p&&it.fin>0,it=>it.cost==null?0:it.cost*it.fin);O.extra.u=r3(O.extra.rows.reduce((a,x)=>a+x.fin,0));
+  return O}
+
+/* ---------- drawing ---------- */
+const pill=it=>`<span class="pill ${CLS[it.cls][0]}" title="${esc(CLS[it.cls][2])}">${CLS[it.cls][1]}</span>`;
+const cdiff=v=>v==null?"":`<span class="${v<0?"neg":v>0?"pos":""}">${v?sgn(v):"0"}</span>`;
+const stack=t=>{const n=t.n||1;return `<span class="stack">${["ok","var","reco","del","open"].map(k=>t[k]?`<i class="c-${k}" style="width:${t[k]/n*100}%"></i>`:"").join("")}</span>`};
+const allSigned=()=>["ic","ops","cust"].every(k=>S.signs[k]);
+function render(){const M=S.M;
+  $("msg").hidden=!S.busy;$("msg").textContent=S.busy;
+  const views=[["center","Control center"],["lines","Locations",M?M.T.n:null],["value","Value and variances",M?M.T.vN:null],["recon","Reconciliation"],["lenovo","Lenovo open actions"],["audit","Audit"],["data","Data"]];
+  $("views").innerHTML=views.map(v=>`<button type="button" class="view" role="tab" data-v="${v[0]}" aria-selected="${S.view===v[0]}">${v[1]}${v[2]!=null?` <span class="n">${fmt(v[2])}</span>`:""}</button>`).join("");
+  for(const [k,id] of [["center","vCenter"],["lines","vLines"],["value","vValue"],["recon","vRecon"],["lenovo","vLenovo"],["audit","vAudit"],["data","vData"]])$(id).hidden=S.view!==k||(!M&&k!=="data");
+  if($("devText"))$("devText").textContent=S.sample?"This is a sample: SAP count documents counted since 11/1/2026, set against the 12/2/2026 6:00 PM stock snapshot and the cost file. Because that snapshot was taken after most of those counts, stock that shipped or moved in between shows up as “book changed since the freeze” and “counted, not in the baseline”. Both are far higher here than in a real count, where the baseline comes first. Nothing here touches the hosted tools or SAP."
+    :"Showing the files you loaded. They are read and kept in this browser only. Nothing here touches the hosted tools or SAP.";
+  if($("resetBtn")){if(!S.sample&&!$("resetBtn").dataset.sure)$("resetBtn").textContent="Drop my files, reload the sample";else if(S.sample)$("resetBtn").textContent="Reload the sample"}
+  if(!M){$("stats").innerHTML="";$("status").textContent="";return}
+  const T=M.T;
+  $("status").innerHTML=`<span><span class="dot ok"></span>Count started ${esc(stamp(S.start))}</span><span>${esc(cnt(M.used,"count document line"))} in this count · baseline ${esc(S.files.stock||"not loaded")}</span>`+(S.hosted&&S.fmeta.counts&&!allSigned()&&Date.now()-S.fmeta.counts.at>4*36e5?`<span><span class="dot warn"></span>Count documents were last loaded ${esc(stamp(S.fmeta.counts.at))}. Load a new physical inventory export under Data.</span>`:"");
+  $("stats").innerHTML=[["Locations complete",pct(T.bDone,T.bins),fmt(T.bDone)+" of "+fmt(T.bins)],["Lines counted",pct(T.cN,T.n),fmt(T.cN)+" of "+fmt(T.n)],
+    ["No count task",fmt(T.none),T.none?pct(T.none,T.n)+" of lines, "+big(M.opps.none.v):"Every line has a document",T.none?"hot":""],
+    ["Value counted",pct(T.cBv,T.bv),big(T.cBv)+" of "+big(T.bv)],["Net variance",big(T.nvV)||"$0",sgn(T.nvU)+" units"],["Absolute variance",big(T.avV)||"$0",fmt(T.avU)+" units on "+cnt(T.vN,"line"),T.vN?"warn":""]]
+    .map(k=>`<div class="${k[3]||""}"><dt>${k[0]}</dt><dd>${k[1]}</dd><div class="sub">${esc(k[2])}</div></div>`).join("");
+  if(S.view==="center")drawCenter(M);if(S.view==="lines")drawLines(M);if(S.view==="value")drawValue(M);if(S.view==="recon")drawRecon(M);if(S.view==="lenovo")drawLenovo(M);if(S.view==="audit")drawAudit(M);if(S.view==="data")drawData(M);
+  $("note").textContent=S.view==="data"?"":"A line is one part number and stock type in one location, as SAP holds it. A location with no stock is one line. Complete means the last count stands in SAP: it matches the book quantity, or it differs and is waiting to be posted. Value is quantity times unit cost from the cost file"+(M.noCost?"; "+cnt(M.noCost,"line")+" in scope have no cost and count as $0":"")+"."}
+function drawCenter(M){const Zs=M.zones.filter(z=>!S.off.has(z.id)&&z.t.n);
+  $("cAisles").textContent=cnt(Zs.length,"zone");
+  $("aisles").innerHTML=Zs.map(z=>{const t=z.t;return `<button type="button" class="aisle" data-z="${esc(z.id)}" title="${esc(z.name+": "+fmt(t.done)+" of "+fmt(t.n)+" lines complete")}"><b>${esc(z.name)}<span>${pct(t.done,t.n)}</span></b>${stack(t)}<small>${t.none?fmt(t.none)+" with no task":t.open+t.reco+t.del?fmt(t.open+t.reco+t.del)+" still open":"Complete"}</small></button>`}).join("");
+  $("tZones").innerHTML="<thead><tr><th class='t'>Zone</th><th>Locations</th><th>Lines</th><th class='t'>Lines complete</th><th>No task</th><th>Task open</th><th>Recount pending</th><th>Deleted</th><th>Variance lines</th><th>Book value</th><th>Value counted</th><th>Net variance</th><th>Absolute variance</th></tr></thead><tbody>"
+    +Zs.map(z=>row(z.name,z.t,z.id)).join("")+row("Total",M.T,"",true)+"</tbody>";
+  function row(n,t,id,tot){return `<tr class="${tot?"tot":"click"}" data-z="${esc(id)}"><td class="t n">${esc(n)}</td><td>${fmt(t.bins)}</td><td>${fmt(t.n)}</td><td class="t">${bar(t.done,t.n)}${fmt(t.done)} · ${pct(t.done,t.n)}</td><td class="${t.none?"neg":""}">${t.none||""}</td><td>${t.open||""}</td><td>${t.reco||""}</td><td>${t.del||""}</td><td>${t.vN||""}</td><td>${big(t.bv)}</td><td>${pct(t.cBv,t.bv)}</td><td class="${t.nvV<0?"neg":t.nvV>0?"pos":""}">${t.vN?smon(t.nvV):""}</td><td>${t.vN?money(t.avV):""}</td></tr>`}
+  const D=new Map(),W=new Map(),dayOf=t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()};
+  M.L.forEach(it=>it.ev.forEach((g,i)=>{const k=dayOf(g.ts);let d=D.get(k);if(!d){d={k,ev:0,f:0,ok:0,re:0,bv:0,who:new Set()};D.set(k,d)}d.ev++;d.who.add(g.who);if(i===0){d.f++;d.bv+=it.bv;if(same(g.diff,0))d.ok++}else d.re++;
+    let w=W.get(g.who);if(!w){w={who:g.who,ev:0,f:0,ok:0,re:0,v:0,last:0};W.set(g.who,w)}w.ev++;if(i===0){w.f++;if(same(g.diff,0))w.ok++}else w.re++;if(g.ts>w.last)w.last=g.ts}));
+  let cum=0;const days=[...D.values()].sort((a,b)=>a.k-b.k);days.forEach(d=>{cum+=d.f;d.cum=cum});
+  $("tDays").innerHTML="<thead><tr><th class='t'>Day</th><th>Counters</th><th>Lines first counted</th><th>Matched first time</th><th>First pass</th><th>Recounts</th><th>Book value first counted</th><th class='t'>Lines counted so far</th></tr></thead><tbody>"
+    +(days.length?days.reverse().map(d=>`<tr><td class="t n">${new Date(d.k).toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"})}</td><td>${d.who.size}</td><td>${fmt(d.f)}</td><td>${fmt(d.ok)}</td><td>${pct(d.ok,d.f)}</td><td>${d.re||""}</td><td>${big(d.bv)}</td><td class="t">${bar(d.cum,M.T.n)}${fmt(d.cum)} · ${pct(d.cum,M.T.n)}</td></tr>`).join(""):'<tr><td colspan="8" class="t" style="color:var(--muted)">No counts yet.</td></tr>')+"</tbody>";
+  $("tWho").innerHTML="<thead><tr><th class='t'>Counter</th><th>Counts</th><th>Lines first counted</th><th>Matched first time</th><th>First pass</th><th>Recounts done</th><th class='t'>Last count</th></tr></thead><tbody>"
+    +[...W.values()].sort((a,b)=>b.ev-a.ev).map(w=>`<tr><td class="t n">${esc(w.who)}</td><td>${fmt(w.ev)}</td><td>${fmt(w.f)}</td><td>${fmt(w.ok)}</td><td>${pct(w.ok,w.f)}</td><td>${w.re||""}</td><td class="t">${stamp(w.last)}</td></tr>`).join("")+"</tbody>"}
+const STATS=[["","Every status"],["todo","Everything not complete"]].concat(ORD.map(k=>[k,CLS[k][1]])).concat([["chg","Book changed since the freeze"],["extra","Counted, not in the baseline"]]);
+function lineFilter(M){const q=norm(S.fQ);return M.L.filter(it=>(!S.fZone||it.z.id===S.fZone)&&(!S.fStat||(S.fStat==="todo"?!(it.cls==="ok"||it.cls==="var"):S.fStat==="chg"?it.chg:S.fStat==="extra"?it.extra:it.cls===S.fStat))
+  &&(!q||norm(it.b+" "+it.p+" "+it.d+" "+it.ev.map(g=>g.doc).join(" ")).includes(q)))}
+const lineCells=it=>`<td class="t n">${esc(it.b)}</td><td class="t">${esc(it.t)}</td><td class="t">${it.p?esc(it.p):'<span style="color:var(--faint)">empty location</span>'}</td><td class="t">${esc(it.s)}</td><td class="t note">${esc(it.d||(it.extra&&it.p?"Not in the baseline here":""))}</td>`;
+function drawLines(M){const zs=M.zones.filter(z=>!S.off.has(z.id)&&z.t.n);
+  if(S.fZone&&!zs.some(z=>z.id===S.fZone))S.fZone="";
+  $("fZone").innerHTML='<option value="">Every zone</option>'+zs.map(z=>`<option value="${esc(z.id)}"${z.id===S.fZone?" selected":""}>${esc(z.name)}</option>`).join("");
+  $("fStat").innerHTML=STATS.map(s=>`<option value="${s[0]}"${s[0]===S.fStat?" selected":""}>${s[1]}</option>`).join("");
+  const F=lineFilter(M);$("cLines").textContent=F.length===M.L.length?fmt(F.length):fmt(F.length)+" of "+fmt(M.L.length);
+  $("lnHint").textContent=F.length>MAX_SHOW?"Showing the first "+MAX_SHOW+". The workbook has them all. Select a line for its count history.":"Select a line for its count history";
+  $("tLines").innerHTML="<thead><tr><th class='t'>Location</th><th class='t'>Type</th><th class='t'>Part number</th><th class='t'>Stock type</th><th class='t'>Description</th><th>Baseline quantity</th><th>Book value</th><th class='t'>Status</th><th>Counts</th><th>SAP book at count</th><th>Counted</th><th>Difference</th><th>Value of difference</th><th class='t'>Last counted</th><th class='t'>Counter</th><th class='t'>Document</th></tr></thead><tbody>"
+    +(F.length?F.slice(0,MAX_SHOW).map(it=>{const l=it.last;return `<tr class="click" data-k="${esc(it.k)}">${lineCells(it)}<td>${it.extra?"":fmt(it.q)}</td><td>${it.cost==null?"":money(it.bv)}</td><td class="t">${pill(it)}${it.chg?' <span class="pill off" title="The SAP book quantity on the count document is not the baseline quantity">Book changed</span>':""}${it.dk?' <span class="pill st-research" title="The whole quantity looks keyed on each stock type line">Stock type keying</span>':""}</td><td>${it.ev.length||""}</td><td>${it.bookAt==null?"":fmt(it.bookAt)}</td><td>${it.fin==null?"":fmt(it.fin)}</td><td class="n">${cdiff(it.diff)}</td><td class="${it.vv<0?"neg":it.vv>0?"pos":""}">${it.diff&&it.cost!=null?smon(it.vv):""}</td><td class="t">${l&&l.ts?stamp(l.ts):""}</td><td class="t">${esc(l?l.who:"")}</td><td class="t">${esc(l?l.doc:"")}</td></tr>`}).join("")
+      :'<tr><td colspan="16" class="t" style="color:var(--muted)">No line matches.</td></tr>')+"</tbody>"}
+const VSEG=[["var","Variance stands"],["pend","Not final yet"],["all","Every difference"],["part","By part number"]];
+function drawValue(M){const T=M.T,L=M.L,fin=L.filter(it=>it.cls==="ok"||it.cls==="var"),fT=sum(fin);
+  $("valHint").textContent="Unit cost from "+(S.files.cost||"no cost file");
+  $("valTiles").innerHTML=[["Book value in scope",big(T.bv),fmt(T.units)+" units"],["Value counted",big(T.cBv),pct(T.cBv,T.bv)+" of book value","ok"],["Value not counted yet",big(T.bv-T.cBv),big(M.opps.none.v)+" has no count task",T.bv-T.cBv>0?"p2":""],
+    ["Net variance",smon(T.nvV),sgn(T.nvU)+" units",T.nvV?"p2":""],["Absolute variance",money(T.avV),fmt(T.avU)+" units",T.avV?"p1":""],["Variance lines",fmt(T.vN),pct(T.vN,T.cN)+" of lines counted"]]
+    .map(k=>`<div class="${k[3]||""}"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="k" style="margin-top:.5em;text-transform:none;letter-spacing:0;font-weight:600">${esc(k[2])}</div></div>`).join("");
+  const acc=(v,b)=>b?(Math.max(0,1-v/b)*100).toFixed(2)+"%":"n/a";
+  $("tAcc").innerHTML="<thead><tr><th class='t'>Accuracy</th><th>Lines</th><th>Units, net</th><th>Units, absolute</th><th>Value, net</th><th>Value, absolute</th></tr></thead><tbody>"
+    +`<tr><td class="t n">First count, all lines counted</td><td>${pct(T.fp,T.fpN)}</td><td colspan="4" class="t" style="color:var(--muted)">${fmt(T.fp)} of ${fmt(T.fpN)} lines matched the SAP book quantity on the first count</td></tr>`
+    +`<tr><td class="t n">As it stands now, all lines counted</td><td>${pct(T.cN-T.vN,T.cN)}</td><td>${acc(Math.abs(T.nvU),T.cUnits)}</td><td>${acc(T.avU,T.cUnits)}</td><td>${acc(Math.abs(T.nvV),T.cBv)}</td><td>${acc(T.avV,T.cBv)}</td></tr>`
+    +`<tr><td class="t n">Complete lines only</td><td>${pct(fT.cN-fT.vN,fT.cN)}</td><td>${acc(Math.abs(fT.nvU),fT.cUnits)}</td><td>${acc(fT.avU,fT.cUnits)}</td><td>${acc(Math.abs(fT.nvV),fT.cBv)}</td><td>${acc(fT.avV,fT.cBv)}</td></tr></tbody>`;
+  $("varSeg").innerHTML=VSEG.map(v=>`<button type="button" data-s="${v[0]}" aria-pressed="${S.vSeg===v[0]}">${v[1]}</button>`).join("");
+  const q=norm(S.vQ),D=L.filter(it=>it.diff&&it.counted);
+  if(S.vSeg==="part"){const P=new Map();D.forEach(it=>{if(!it.p)return;let o=P.get(it.p);if(!o){o={p:it.p,d:it.d,c:it.cost,nu:0,nd:0,up:0,dn:0};P.set(it.p,o)}if(it.diff>0){o.nu++;o.up=r3(o.up+it.diff)}else{o.nd++;o.dn=r3(o.dn-it.diff)}});
+    const R=[...P.values()].filter(o=>!q||norm(o.p+" "+o.d).includes(q));R.forEach(o=>{o.net=r3(o.up-o.dn);o.off=Math.min(o.up,o.dn);o.nv=o.c==null?0:r2(o.c*o.net);o.av=o.c==null?0:r2(o.c*(o.up+o.dn))});R.sort((a,b)=>b.av-a.av||(b.up+b.dn)-(a.up+a.dn));
+    $("cVar").textContent=fmt(R.length);$("varHint").textContent="One line per part number, across every location. Largest absolute value first. Select a part to see its lines.";
+    $("tVar").innerHTML="<thead><tr><th class='t'>Part number</th><th class='t'>Description</th><th>Unit cost</th><th>Locations over</th><th>Units over</th><th>Locations short</th><th>Units short</th><th>Net units</th><th>Net value</th><th>Absolute value</th><th class='t'>Reading</th></tr></thead><tbody>"
+      +(R.length?R.slice(0,MAX_SHOW).map(o=>`<tr class="click" data-p="${esc(o.p)}"><td class="t n">${esc(o.p)}</td><td class="t note">${esc(o.d)}</td><td>${money(o.c)}</td><td>${o.nu||""}</td><td class="pos">${o.up?"+"+fmt(o.up):""}</td><td>${o.nd||""}</td><td class="neg">${o.dn?"-"+fmt(o.dn):""}</td><td class="n">${cdiff(o.net)}</td><td class="${o.nv<0?"neg":o.nv>0?"pos":""}">${o.c==null?"":smon(o.nv)}</td><td>${o.c==null?"":money(o.av)}</td><td class="t wrap">${o.off?(same(o.net,0)?"Nets to zero across locations. Likely in the wrong location: move it in SAP, nothing to write off.":fmt(o.off)+" units offset between locations. The rest is a true "+(o.net>0?"gain":"loss")+"."):o.net>0?"Over only":"Short only"}</td></tr>`).join("")
+        :'<tr><td colspan="11" class="t" style="color:var(--muted)">Nothing here.</td></tr>')+"</tbody>";return}
+  const R=D.filter(it=>(S.vSeg==="all"||(S.vSeg==="var")===(it.cls==="var"))&&(!q||norm(it.b+" "+it.p+" "+it.d).includes(q))).sort((a,b)=>Math.abs(b.vv)-Math.abs(a.vv)||Math.abs(b.diff)-Math.abs(a.diff));
+  $("cVar").textContent=fmt(R.length);const nv=r2(R.reduce((a,x)=>a+x.vv,0)),av=r2(R.reduce((a,x)=>a+Math.abs(x.vv),0));
+  $("varHint").textContent=(R.length>MAX_SHOW?"Showing the first "+MAX_SHOW+" by value. ":"Largest value first. ")+"These lines are worth "+smon(nv)+" net, "+money(av)+" absolute.";
+  $("tVar").innerHTML="<thead><tr><th class='t'>Location</th><th class='t'>Type</th><th class='t'>Part number</th><th class='t'>Stock type</th><th class='t'>Description</th><th>SAP book at count</th><th>Counted</th><th>Difference</th><th>Unit cost</th><th>Value</th><th>Counts</th><th class='t'>Status</th><th class='t'>Counter</th><th class='t'>Last counted</th></tr></thead><tbody>"
+    +(R.length?R.slice(0,MAX_SHOW).map(it=>`<tr class="click" data-k="${esc(it.k)}">${lineCells(it)}<td>${fmt(it.bookAt)}</td><td>${fmt(it.fin)}</td><td class="n">${cdiff(it.diff)}</td><td>${money(it.cost)}</td><td class="${it.vv<0?"neg":"pos"}">${it.cost==null?"":smon(it.vv)}</td><td>${it.ev.length}</td><td class="t">${pill(it)}${it.dk?' <span class="pill st-research">Stock type keying</span>':""}</td><td class="t">${esc(it.last.who)}</td><td class="t">${stamp(it.last.ts)}</td></tr>`).join("")
+      :'<tr><td colspan="14" class="t" style="color:var(--muted)">Nothing here.</td></tr>')+"</tbody>"}
+const OPP=[["off","Same part, over and short","The same part number counted over in one location and short in another. Moving it in SAP clears both variances without a write-off. Exact quantities are paired first.","pairs"],
+  ["none","No count task, with stock","Baseline lines with stock that have no SAP count document since the count started. These need a document before the count can be called wall to wall.","lines"],
+  ["noneE","No count task, empty location","Locations the baseline shows as empty that have no count document. An empty location still has to be checked.","locations"],
+  ["reco","Recount pending","The last count differed and SAP sent it for a recount that has not been counted.","lines"],
+  ["del","Counted, then document deleted","A count was entered and the document was deleted afterward, so nothing stands in SAP for the line. Each needs a new count, and a reason if the deleted count had a variance.","lines"],
+  ["dk","Stock type keying","One part in one location held on two or more stock types (A1, A2, A3), where the whole quantity looks keyed on each line. The over count is not real.","lines"],
+  ["chg","Book changed since the freeze","The SAP book quantity on the count document is not the baseline quantity, so stock moved between the freeze and the count. Check the cutoff before trusting the difference.","lines"],
+  ["extra","Counted, not in the baseline","Stock counted in a location where the baseline had none of that part: found stock, or a receipt or move after the freeze.","lines"]];
+function drawRecon(M){const O=M.opps;
+  $("opps").innerHTML=OPP.map(o=>{const x=O[o[0]];return `<button type="button" data-o="${o[0]}" aria-pressed="${S.rSeg===o[0]}"><span class="k">${o[1]}</span><span class="v">${fmt(x.n)} <small style="font-size:.5em;color:var(--muted);font-weight:600">${o[3]}</small></span><span class="s">${o[0]==="noneE"?"&nbsp;":fmt(x.u)+" units · "+(big(x.v)||"$0")}</span></button>`}).join("");
+  const o=OPP.find(o=>o[0]===S.rSeg),x=O[S.rSeg];$("oppText").textContent=o[2]+(x.n>MAX_SHOW?" Showing the first "+MAX_SHOW+"; the workbook has them all.":"");
+  if(S.rSeg==="off"){$("tOpp").innerHTML="<thead><tr><th class='t'>Part number</th><th class='t'>Description</th><th class='t'>Over at</th><th>Over by</th><th class='t'>Short at</th><th>Short by</th><th>Units that offset</th><th>Value that offsets</th><th class='t'>Match</th></tr></thead><tbody>"
+      +(x.rows.length?x.rows.slice(0,MAX_SHOW).map(r=>`<tr><td class="t n">${esc(r.p)}</td><td class="t note">${esc(r.u.d||r.d.d)}</td><td class="t click" data-k="${esc(r.u.k)}"><b>${esc(r.u.b)}</b> ${esc(r.u.s)}</td><td class="pos">${sgn(r.u.diff)}</td><td class="t click" data-k="${esc(r.d.k)}"><b>${esc(r.d.b)}</b> ${esc(r.d.s)}</td><td class="neg">${sgn(r.d.diff)}</td><td class="n">${fmt(r.q)}</td><td>${r.u.cost==null?"":money(r.v)}</td><td class="t">${r.exact?'<span class="pill s3">Exact quantity</span>':'<span class="pill s0">Partial</span>'}${r.u.aisle===r.d.aisle?' <span class="pill so">Same aisle</span>':""}</td></tr>`).join("")
+        :'<tr><td colspan="9" class="t" style="color:var(--muted)">Nothing here.</td></tr>')+"</tbody>";return}
+  $("tOpp").innerHTML="<thead><tr><th class='t'>Location</th><th class='t'>Type</th><th class='t'>Part number</th><th class='t'>Stock type</th><th class='t'>Description</th><th>Baseline quantity</th><th>SAP book at count</th><th>Counted</th><th>Difference</th><th>Value</th><th class='t'>Status</th><th class='t'>Counter</th><th class='t'>Last counted</th><th class='t'>Document</th></tr></thead><tbody>"
+    +(x.rows.length?x.rows.slice(0,MAX_SHOW).map(it=>{const v=S.rSeg==="none"?it.bv:S.rSeg==="chg"?(it.cost==null?null:it.cost*(it.bookAt-it.q)):S.rSeg==="extra"?(it.cost==null?null:it.cost*it.fin):it.vv,l=it.last;
+      return `<tr class="click" data-k="${esc(it.k)}">${lineCells(it)}<td>${it.extra?"":fmt(it.q)}</td><td>${it.bookAt==null?"":fmt(it.bookAt)}</td><td>${it.fin==null?"":fmt(it.fin)}</td><td class="n">${cdiff(it.diff)}</td><td>${v==null||it.cost==null?"":money(v)}</td><td class="t">${pill(it)}</td><td class="t">${esc(l?l.who:"")}</td><td class="t">${l&&l.ts?stamp(l.ts):""}</td><td class="t">${esc(l?l.doc:"")}</td></tr>`}).join("")
+      :'<tr><td colspan="14" class="t" style="color:var(--muted)">Nothing here.</td></tr>')+"</tbody>"}
+function drawData(M){const F=S.files;$("drop").hidden=!S.canEdit;$("sStart").disabled=!S.canEdit;
+  $("fileBox").innerHTML=[["bins","Storage bin export","Every location, so empty ones are in the count too",S.bins.size,"locations"],["stock","Stock export","The book quantity at the freeze, with the Stock Type column",S.base.length,"stock lines"],["cost","Cost file","Material number and unit cost",S.cost.size,"parts"],["counts","Physical inventory export","The SAP count documents. Load again as the count moves",S.docs.size,"document lines"],["tasks","Warehouse task export (optional)","Shows any task confirmed after the freeze",(S.tasks||[]).length,"confirmed tasks"],["lenovo","Lenovo open actions workbook (optional)","Puts Lenovo's open counts beside ours",S.lenovo?S.lenovo.rows.length:0,"dated lines"]]
+    .map(k=>{const m=S.fmeta[k[0]];return `<div class="${F[k[0]]?"ok":""}"><b>${k[1]}</b><span>${F[k[0]]?esc(F[k[0]])+" · "+fmt(k[3])+" "+k[4]+(m&&m.at?" · loaded "+stamp(m.at)+(m.byName?" by "+esc(m.byName):""):""):"Not loaded yet. "+k[2]+"."}</span></div>`}).join("");
+  $("tScope").innerHTML="<thead><tr><th class='t' style='width:5em'>In scope</th><th class='t'>Zone</th><th>Locations</th><th>Lines</th><th>Book value</th></tr></thead><tbody>"
+    +(M?M.zones.map(z=>`<tr><td class="t"><input type="checkbox" data-zone="${esc(z.id)}"${S.off.has(z.id)?"":" checked"}${S.canEdit?"":" disabled"} aria-label="Count ${esc(z.name)}"></td><td class="t n">${esc(z.name)}</td><td>${fmt(z.bins)}</td><td>${fmt(z.lines)}</td><td>${big(z.bv)}</td></tr>`).join(""):"")+"</tbody>";
+  $("tLoads").innerHTML="<thead><tr><th class='t'>Loaded</th><th class='t'>File</th><th>Lines in the file</th><th>New</th><th>Updated</th><th>Already here</th></tr></thead><tbody>"
+    +(S.loads.length?S.loads.map(l=>`<tr><td class="t">${stamp(l.at)}</td><td class="t n">${esc(l.name)}</td><td>${fmt(l.lines)}</td><td>${fmt(l.add)}</td><td>${fmt(l.chg)}</td><td>${fmt(l.keep)}</td></tr>`).join(""):'<tr><td colspan="6" class="t" style="color:var(--muted)">No count documents loaded yet.</td></tr>')+"</tbody>";
+  $("defs").innerHTML=DEFS.map(d=>`<p><b>${d[0]}.</b> ${d[1]}</p>`).join("")}
+const DEFS=[["Baseline","The storage bin export gives every location and the stock export gives the SAP book quantity in each, both taken at the freeze. One line is one part number and stock type in one location. A location with no stock is one line."],
+  ["Which documents belong to the count","A counted document line belongs when its count date and time are on or after the count start. A document with no count yet belongs when its number is at or after the first document counted since the start."],
+  ["Status","Taken from the last count of the line. COUN with no difference is Counted, matches. COUN with a difference is Counted, variance. RECO is Recount pending. DELE after a count is Document deleted. A document that is not counted yet is Task open. No document at all is No count task."],
+  ["Complete","The last count stands in SAP: Counted, matches or Counted, variance. A location is complete when every line in it is."],
+  ["Value","Quantity times unit cost from the cost file. Part numbers are matched without dashes or leading zeros. Where a part has several costs the highest is used. A part with no cost counts as $0."],
+  ["Variance","Counted quantity less the SAP book quantity on the count document, from the last count of the line. Net keeps the sign. Absolute adds overs and shorts together."],
+  ["Accuracy","Lines: lines with no difference divided by lines counted. Units and value: 1 less the variance divided by the baseline quantity or value of the lines counted."],
+  ["First pass","The first count of a line since the count started matched the SAP book quantity."],
+  ["Book changed since the freeze","The book quantity SAP put on the count document is not the baseline quantity, so stock moved after the baseline was taken."]];
+
+/* ---------- Lenovo's open actions beside ours ---------- */
+function ourOpen(M){const L=M.L.filter(it=>it.cls==="open"||it.cls==="reco"),docs=new Set();let q=0;
+  L.forEach(it=>{if(it.cls==="open"){(it.od||[]).forEach(d=>docs.add(d));q+=it.q}else{if(it.last)docs.add(it.last.ref||it.last.doc);q+=it.bookAt||0}});
+  return {lines:L.length,docs:docs.size,q:r3(q),open:L.filter(it=>it.cls==="open").length,reco:L.filter(it=>it.cls==="reco").length}}
+function drawLenovo(M){const V=S.lenovo;$("lvEmpty").hidden=!!V;$("lvBody").hidden=!V;
+  if(!V){$("lvEmpty").innerHTML="<strong>Lenovo’s open actions workbook has not been loaded</strong><span>"+(S.canEdit?"Load it under Data, the same way as the SAP files. It is recognised by its sheets.":"Someone with edit access loads it under Data.")+"</span>";return}
+  const sites=[...new Set(V.sum.map(r=>r[0]))];if(!sites.includes(S.lSite))S.lSite=sites[0];
+  const age=t=>t&&V.snap?Math.max(0,Math.round((V.snap-t)/864e5)):null,bucket=a=>a==null?"":a>90?"90+ days":a>30?"31-90 days":"0-30 days";
+  $("lvHint").textContent=(S.files.lenovo||"")+" · snapshot "+(V.snap?new Date(V.snap).toLocaleDateString("en-US"):"date not found");
+  $("lvSite").innerHTML=sites.map(x=>`<button type="button" data-s="${esc(x)}" aria-pressed="${S.lSite===x}">${esc(x)}</button>`).join("");
+  const R=V.sum.filter(r=>r[0]===S.lSite);
+  $("lvTiles").innerHTML=R.map(r=>`<div class="${r[5]?"p1":r[4]?"p2":"ok"}"><div class="k">${esc(r[1])}</div><div class="v">${r[2]==null?"n/a":fmt(r[2])}</div><div class="k" style="margin-top:.5em;text-transform:none;letter-spacing:0;font-weight:600">${fmt(r[3])} units open · ${fmt(r[4])} over 30 days · ${fmt(r[5])} over 90 days${r[6]==null?"":" · oldest "+fmt(r[6])+" days"}</div></div>`).join("");
+  $("lvNote").textContent="The large number on each tile is Lenovo’s count of open documents or tasks. "+R.filter(r=>r[7]).map(r=>r[1]+": "+r[7]+".").join(" ");
+  const pc=R.find(r=>norm(r[1])==="physical count"),o=ourOpen(M),allOpen=new Set([...S.docs.values()].filter(g=>g.st==="ACTI").map(g=>g.doc)).size,d=(a,b)=>a==null||b==null?"":cdiff(r3(b-a));
+  $("tLvX").innerHTML="<thead><tr><th class='t'>Measure</th><th>Lenovo, "+esc(S.lSite)+"</th><th>Our count documents</th><th>Ours less Lenovo</th></tr></thead><tbody>"
+    +`<tr><td class="t n">Open count documents</td><td>${pc&&pc[2]!=null?fmt(pc[2]):"n/a"}</td><td>${fmt(o.docs)}</td><td class="n">${pc?d(pc[2],o.docs):""}</td></tr>`
+    +`<tr><td class="t n">Book quantity on open counts</td><td>${pc?fmt(pc[3]):"n/a"}</td><td>${fmt(o.q)}</td><td class="n">${pc?d(pc[3],o.q):""}</td></tr>`
+    +`<tr><td class="t n">Documents still open in everything loaded, any date</td><td>${pc&&pc[2]!=null?fmt(pc[2]):"n/a"}</td><td>${fmt(allOpen)}</td><td class="n">${pc?d(pc[2],allOpen):""}</td></tr>`
+    +`<tr><td class="t n">Lines with a task open</td><td></td><td>${fmt(o.open)}</td><td></td></tr><tr><td class="t n">Lines waiting on a recount</td><td></td><td>${fmt(o.reco)}</td><td></td></tr>`
+    +`<tr><td class="t n">Lines with no count document at all</td><td></td><td class="${M.T.none?"neg":""}">${fmt(M.T.none)}</td><td></td></tr></tbody>`;
+  $("lvXNote").textContent="Lenovo counts every open physical inventory document at the site as of its snapshot, by the date the document was created. Ours are the lines in scope since the count start whose task is still open or whose recount is pending, with the baseline quantity for a task that is not counted and the SAP book quantity for a recount. The two will not tie exactly. A large gap means documents one side cannot see: check the snapshot date, the scope and whether the newest physical inventory export is loaded. The third line counts every document in the loaded exports that SAP still shows as open, whatever its date, which is the closest match to Lenovo’s number. Lenovo’s list cannot show a location that has no document, which is the last line here.";
+  const procs=[...new Set(V.rows.filter(r=>r[0]===S.lSite).map(r=>r[1]))];if(!procs.includes(S.lProc))S.lProc=procs.includes("Physical Count")?"Physical Count":procs[0]||"";
+  $("lvProc").innerHTML=procs.map(x=>`<option${x===S.lProc?" selected":""}>${esc(x)}</option>`).join("");
+  const D=V.rows.filter(r=>r[0]===S.lSite&&r[1]===S.lProc).sort((a,b)=>a[3]-b[3]);$("cLv").textContent=fmt(D.length);
+  $("tLv").innerHTML="<thead><tr><th class='t'>Process</th><th class='t'>Subtype</th><th class='t'>Date</th><th>Open quantity</th><th>Age in days</th><th class='t'>Aging</th></tr></thead><tbody>"
+    +(D.length?D.map(r=>{const a=age(r[3]);return `<tr><td class="t n">${esc(r[1])}</td><td class="t">${esc(r[2])}</td><td class="t">${r[3]?new Date(r[3]).toLocaleDateString("en-US"):""}</td><td>${fmt(r[4])}</td><td>${a==null?"":a}</td><td class="t">${a==null?"":`<span class="pill ${a>90?"sv":a>30?"s1":"s3"}">${bucket(a)}</span>`}</td></tr>`}).join("")
+      +`<tr class="tot"><td class="t">Total</td><td></td><td></td><td>${fmt(D.reduce((x,r)=>x+r[4],0))}</td><td></td><td></td></tr>`:'<tr><td colspan="6" class="t" style="color:var(--muted)">Nothing here.</td></tr>')+"</tbody>"}
+$("lvSite").addEventListener("click",e=>{const b=e.target.closest("button[data-s]");if(!b)return;S.lSite=b.dataset.s;render()});
+$("lvProc").addEventListener("change",e=>{S.lProc=e.target.value;render()});
+
+/* ---------- audit: readiness, freeze check, test counts, sign-off ---------- */
+const SIGN=[["ic","CEVA inventory control"],["ops","CEVA operations manager"],["cust","Lenovo"]];
+const TDIR={rec:"Record to floor",floor:"Floor to record"};
+function testRes(M,t){const it=M.byK.get(t.k);return !it?"gone":t.q==null?"todo":!it.counted?"wait":same(t.q,it.fin)?"yes":"no"}
+function auditChecks(M){const T=M.T,O=M.opps,done=S.tests.filter(t=>t.q!=null),bad=done.filter(t=>testRes(M,t)==="no").length,left=S.tests.length-done.length,ns=SIGN.filter(s=>!S.signs[s[0]]).length;
+  return [[!!(S.files.bins&&S.files.stock),"The baseline is loaded: every location and the book quantity at the freeze","The storage bin export and the stock export are not both loaded"],
+    [!!S.files.cost&&!M.noCost,"Every part in scope has a unit cost",S.files.cost?cnt(M.noCost,"line")+" in scope with no unit cost, valued at $0":"The cost file is not loaded"],
+    [!T.none,"Every line has a count document",cnt(T.none,"line")+" with no count document"],
+    [!T.open,"No count document is still open",cnt(T.open,"line")+" on a document that is not counted yet"],
+    [!T.reco,"Every recount is done",cnt(T.reco,"line")+" waiting on a recount"],
+    [!T.del,"No count sits on a deleted document",cnt(T.del,"line")+" whose last count is on a deleted document"],
+    [!O.chg.n&&!O.extra.n,"The freeze held on the count documents: every book quantity equals the baseline",cnt(O.chg.n,"line")+" where the book quantity changed after the freeze, and "+cnt(O.extra.n,"line")+" counted that the baseline does not have"],
+    [!!S.tasks&&!M.after.length,"No warehouse task was confirmed after the freeze",S.tasks?cnt(M.after.length,"warehouse task")+" confirmed after the freeze in locations in scope":"The warehouse task export has not been loaded to check for movement after the freeze"],
+    [S.tests.length>0&&!left&&!bad,"Every test count agrees with the SAP count",!S.tests.length?"No test counts have been picked":[left?cnt(left,"test count")+" not done yet":"",bad?cnt(bad,"test count")+" that differ from the SAP count":""].filter(Boolean).join(", ")],
+    [!ns,"Signed off by CEVA and Lenovo",cnt(ns,"sign-off")+" still to come"]]}
+function drawAudit(M){const C=auditChecks(M),no=C.filter(c=>!c[0]).length,O=M.opps;
+  $("auHint").textContent=no?cnt(no,"item")+" open":"Ready to close";
+  $("auChecks").innerHTML=C.map(c=>`<li class="${c[0]?"":"no"}">${esc(c[0]?c[1]:c[2])}</li>`).join("");
+  $("frTiles").innerHTML=[["Book changed since the freeze",fmt(O.chg.n),"lines where the document's book quantity is not the baseline",O.chg.n?"p1":"ok"],["Counted, not in the baseline",fmt(O.extra.n),"lines with stock the baseline does not have",O.extra.n?"p1":"ok"],
+    ["Tasks confirmed after the freeze",S.tasks?fmt(M.after.length):"Not checked",S.tasks?"from "+S.files.tasks:"load the warehouse task export under Data",S.tasks?(M.after.length?"p1":"ok"):"p2"]]
+    .map(k=>`<div class="${k[3]}"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="k" style="margin-top:.5em;text-transform:none;letter-spacing:0;font-weight:600">${esc(k[2])}</div></div>`).join("");
+  $("frText").textContent="Freeze: "+(S.start?stamp(S.start):"not set")+". The first two come from the count documents and are listed under Reconciliation. "+(S.tasks?(M.after.length?"Each task below moved stock in a location in scope after the freeze, so the count there may not match the baseline.":"No task in the export was confirmed after the freeze in a location in scope."):"");
+  $("tAfter").hidden=!S.tasks||!M.after.length;
+  if(S.tasks&&M.after.length)$("tAfter").innerHTML="<thead><tr><th class='t'>Confirmed</th><th class='t'>Warehouse task</th><th class='t'>Process type</th><th class='t'>From</th><th class='t'>To</th><th class='t'>Part number</th><th>Quantity</th><th class='t'>Confirmed by</th></tr></thead><tbody>"
+    +M.after.slice(0,MAX_SHOW).map(r=>`<tr><td class="t">${stamp(r[6])}</td><td class="t n">${esc(r[0])}</td><td class="t">${esc(r[7])}</td><td class="t n">${esc(r[1])}</td><td class="t n">${esc(r[2])}</td><td class="t">${esc(r[3])}</td><td>${fmt(r[4])}</td><td class="t">${esc(r[8])}</td></tr>`).join("")
+    +(M.after.length>MAX_SHOW?`<tr><td colspan="8" class="t" style="color:var(--muted)">Showing the first ${MAX_SHOW} of ${fmt(M.after.length)}. The workbook has them all.</td></tr>`:"")+"</tbody>";
+  const R=S.tests.map(t=>({t,it:M.byK.get(t.k),r:testRes(M,t)})),n=k=>R.filter(x=>x.r===k).length,dn=n("yes")+n("no");
+  $("cTests").textContent=S.tests.length?fmt(S.tests.length):"";
+  $("teTiles").innerHTML=[["Picked",fmt(R.length),"",""],["Tested",fmt(R.filter(x=>x.t.q!=null).length),pct(R.filter(x=>x.t.q!=null).length,R.length)+" of the sample",""],["Agree with SAP",fmt(n("yes")),dn?pct(n("yes"),dn)+" of those compared":"",n("yes")?"ok":""],["Differ from SAP",fmt(n("no")),"",n("no")?"p1":""],["Line not counted in SAP yet",fmt(n("wait")),"",n("wait")?"p2":""]]
+    .map(k=>`<div class="${k[3]}"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="k" style="margin-top:.5em;text-transform:none;letter-spacing:0;font-weight:600">${esc(k[2])||"&nbsp;"}</div></div>`).join("");
+  const RES={todo:["s0","Not tested"],wait:["s1","Not counted in SAP yet"],yes:["s3","Agrees"],no:["sv","Differs"],gone:["s0","Line no longer in scope"]};
+  $("tTests").innerHTML="<thead><tr><th class='t'>Sample</th><th class='t'>Location</th><th class='t'>Type</th><th class='t'>Part number</th><th class='t'>Stock type</th><th class='t'>Description</th><th>Book value</th><th>Test count</th><th>SAP count</th><th class='t'>Result</th><th class='t'>Tested by</th><th class='t'>When</th><th></th></tr></thead><tbody>"
+    +(R.length?R.map((x,i)=>{const it=x.it||{b:x.t.k.split("|")[0],t:"",p:x.t.k.split("|")[1],s:x.t.k.split("|")[2],d:""};
+      return `<tr><td class="t">${TDIR[x.t.dir]}</td>${lineCells(it)}<td>${it.cost==null||!it.bv?"":money(it.bv)}</td><td><input class="inp q" data-t="${i}" inputmode="decimal" value="${x.t.q==null?"":x.t.q}" aria-label="Test count for ${esc(it.b+" "+it.p)}" style="width:6.5em;min-height:2.2rem;padding:.2rem .5rem;text-align:right"></td><td>${x.t.q==null?'<span style="color:var(--faint)">hidden</span>':x.it&&x.it.fin!=null?fmt(x.it.fin):""}</td><td class="t"><span class="pill ${RES[x.r][0]}">${RES[x.r][1]}</span>${x.r==="no"?" "+cdiff(r3(x.t.q-x.it.fin)):""}</td><td class="t">${esc(x.t.by)}</td><td class="t">${stamp(x.t.at)}</td><td><button type="button" class="btn ghost" data-x="${i}" style="min-height:2rem;padding:0 .6rem" aria-label="Remove this test">Remove</button></td></tr>`}).join("")
+      :'<tr><td colspan="13" class="t" style="color:var(--muted)">No sample yet. Pick one above.</td></tr>')+"</tbody>";
+  $("signs").innerHTML=SIGN.map(s=>{const g=S.signs[s[0]];return `<div class="${g?"ok":""}"><b>${s[1]}</b><span>${g?esc(g.n)+" · "+stamp(g.at)+(g.by&&g.by!==g.n?" · recorded by "+esc(g.by):"")+" · at "+esc(g.note):"Not signed"}</span><div style="display:flex;gap:.5em;margin-top:.6em">${g||!S.canEdit?"":`<input class="inp" data-sn="${s[0]}" maxlength="40" value="${s[0]==="cust"?"":esc(S.myName)}" placeholder="Name" aria-label="Name for ${s[1]}" autocomplete="off" style="min-height:2.3rem">`}${S.canEdit?`<button type="button" class="btn" data-sg="${s[0]}" style="min-height:2.3rem">${g?"Remove":"Sign off"}</button>`:""}</div></div>`}).join("")}
+function pickTests(n){const M=S.M,have=new Set(S.tests.map(t=>t.k)),A=M.L.filter(it=>!have.has(it.k)&&!it.extra),R=A.filter(it=>it.p&&it.bv>0&&(it.cls==="ok"||it.cls==="var")),out=[];let tot=R.reduce((a,x)=>a+x.bv,0);
+  for(let i=0;i<n&&R.length;i++){let r=Math.random()*tot,j=0;while(j<R.length-1&&(r-=R[j].bv)>0)j++;const it=R.splice(j,1)[0];tot-=it.bv;out.push({k:it.k,dir:"rec"})}
+  const got=new Set(out.map(t=>t.k)),F=A.filter(it=>!got.has(it.k));
+  for(let i=0;i<n&&F.length;i++){const it=F.splice(Math.floor(Math.random()*F.length),1)[0];out.push({k:it.k,dir:"floor"})}
+  out.forEach(t=>{t.q=null;t.by="";t.at=0;S.tests.push(t)});return out.length}
+$("tePick").addEventListener("click",()=>{if(!S.M||!S.canEdit)return;const n=Math.max(1,Math.min(200,Math.round(+$("teN").value||25))),k=pickTests(n);persist("audit");render();toast(k?cnt(k,"line")+" added to the sample.":"There is nothing left to sample.")});
+$("teClear").addEventListener("click",()=>{if(!S.canEdit)return;const n=S.tests.length;S.tests=S.tests.filter(t=>t.q!=null);persist("audit");render();toast(cnt(n-S.tests.length,"test")+" removed.")});
+$("tTests").addEventListener("change",e=>{const i=e.target.dataset.t;if(i==null||!S.canEdit)return;const t=S.tests[+i],v=e.target.value.trim(),q=v===""?null:qty(v);
+  if(v!==""&&(q==null||q<0)){toast("The test count is not a number. Use digits only.");e.target.value=t.q==null?"":t.q;return}
+  t.q=q;t.by=q==null?"":str($("teBy").value,40);t.at=q==null?0:Date.now();persist("audit");render()});
+$("tTests").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(!b||!S.canEdit)return;S.tests.splice(+b.dataset.x,1);persist("audit");render()});
+$("signs").addEventListener("click",e=>{const b=e.target.closest("button[data-sg]");if(!b||!S.M||!S.canEdit)return;const k=b.dataset.sg;
+  if(S.signs[k])delete S.signs[k];else{const inp=$("signs").querySelector(`input[data-sn="${k}"]`),n=str(inp&&inp.value,40);if(!n){toast("Type the name of the person signing.");if(inp)inp.focus();return}
+    const T=S.M.T;S.signs[k]={n,by:S.myName,at:Date.now(),note:pct(T.bDone,T.bins)+" of locations complete, "+money(T.avV)+" absolute variance"}}
+  persist("audit");render()});
+
+/* ---------- one line and its count history ---------- */
+function openItem(k){const M=S.M,it=M&&M.L.find(x=>x.k===k);if(!it)return;
+  $("dTitle").textContent=it.b+(it.p?" · "+it.p+(it.s?" · "+it.s:""):" · empty location");
+  $("dFacts").innerHTML=[["Status",pill(it)],["Zone",esc(it.aisle)],["Baseline quantity",it.extra?"Not in the baseline":fmt(it.q)],["Unit cost",it.cost==null?"None":money(it.cost)],["Book value",it.cost==null?"":money(it.bv)],["Difference",it.diff==null?"":cdiff(it.diff)+(it.cost!=null&&it.diff?" · "+smon(it.vv):"")]].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join("");
+  const E=it.ev.length?it.ev:(it.via&&it.via.ev?it.via.ev:[]);
+  $("dRows").innerHTML="<thead><tr><th class='t'>Count</th><th class='t'>Document</th><th class='t'>Counted</th><th class='t'>Counter</th><th>SAP book</th><th>Counted</th><th>Difference</th><th class='t'>SAP status</th><th class='t'>Recount document</th></tr></thead><tbody>"
+    +(E.length?E.map((g,i)=>`<tr><td class="t">${i?"Recount "+i:"First count"}</td><td class="t n">${esc(g.doc)}</td><td class="t">${stamp(g.ts)}</td><td class="t">${esc(g.who)}</td><td>${fmt(g.book)}</td><td>${fmt(g.cnt)}</td><td class="n">${cdiff(g.diff)}</td><td class="t">${esc(g.st)}</td><td class="t">${esc(g.ref)}</td></tr>`).join("")
+      :`<tr><td colspan="9" class="t" style="color:var(--muted)">${it.open?"A count document is open and has not been counted.":"SAP has no count document for this line since the count started."}</td></tr>`)+"</tbody>";
+  $("dNote").textContent=[it.note,it.chg?"The SAP book quantity on the count is "+fmt(it.bookAt)+" and the baseline is "+fmt(it.q)+": stock moved after the freeze.":"",it.dk?"This part is on more than one stock type here and the whole quantity ("+fmt(it.dkTot)+") looks keyed on each line.":"",it.open&&it.ev.length?cnt(it.open,"more document")+" open for this line.":"",it.del0?cnt(it.del0,"document")+" for this line deleted without a count.":""].filter(Boolean).join(" ");
+  $("dDlg").showModal()}
+
+/* ---------- the audit workbook ---------- */
+async function saveXlsx(wb,name){const buf=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
+  if(!window.claude||!window.claude.use){try{XLSX.writeFile(wb,name,{compression:true});return true}catch(_){return false}}
+  try{const dl=await window.claude.use("downloads");if(!dl){toast("Saving files is not available in this view. Open the page on claude.ai in a browser.");return false}
+    await dl.save({filename:name,data:new Uint8Array(buf)});return true}
+  catch(er){toast(er&&er.code==="declined"?"The file was not saved.":"The file could not be saved here.");return false}}
+$("xlsBtn").addEventListener("click",async()=>{const M=S.M;if(!M)return;const T=M.T,L=M.L,wb=XLSX.utils.book_new(),add=(name,aoa,cols)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=cols.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,name)};
+  const fr=(a,b)=>b?Math.round(a/b*10000)/10000:"",acc=(v,b)=>b?Math.round(Math.max(0,1-v/b)*10000)/10000:"";
+  add("Summary",[["CEVA Logistics · Wall to wall count control"],[S.sample?"Sample data (sandbox)":S.hosted?"CEVA Ops":"Sandbox"],[],["Count started",stamp(S.start)],["Storage bin export",S.files.bins],["Stock export (baseline)",S.files.stock],["Cost file",S.files.cost],["Physical inventory export",S.files.counts],["Workbook made",stamp(Date.now())],[],
+    ["Locations in scope",T.bins],["Locations complete",T.bDone,fr(T.bDone,T.bins)],["Lines in scope",T.n],["Lines counted",T.cN,fr(T.cN,T.n)],["Lines complete",T.done,fr(T.done,T.n)],[],
+    ...ORD.map(k=>[CLS[k][1],T[k],fr(T[k],T.n)]),[],["Baseline units",T.units],["Book value in scope",T.bv],["Value counted",T.cBv,fr(T.cBv,T.bv)],["Net variance units",T.nvU],["Absolute variance units",T.avU],["Net variance value",T.nvV],["Absolute variance value",T.avV],[],
+    ["First pass accuracy, lines",fr(T.fp,T.fpN)],["Line accuracy now",fr(T.cN-T.vN,T.cN)],["Unit accuracy, net",acc(Math.abs(T.nvU),T.cUnits)],["Unit accuracy, absolute",acc(T.avU,T.cUnits)],["Value accuracy, net",acc(Math.abs(T.nvV),T.cBv)],["Value accuracy, absolute",acc(T.avV,T.cBv)]],[36,22,12]);
+  add("By aisle",[["Zone","Locations","Locations complete","Lines","Lines counted","Lines complete","No count task","Task open","Recount pending","Document deleted","Variance lines","Baseline units","Book value","Value counted","Net variance units","Absolute variance units","Net variance value","Absolute variance value"]]
+    .concat(M.zones.filter(z=>!S.off.has(z.id)&&z.t.n).map(z=>{const t=z.t;return [z.name,t.bins,t.bDone,t.n,t.cN,t.done,t.none,t.open,t.reco,t.del,t.vN,t.units,t.bv,t.cBv,t.nvU,t.avU,t.nvV,t.avV]})),[22,10,12,8,10,10,10,10,12,12,10,12,14,14,12,14,14,16]);
+  const head=["Zone","Storage bin","Storage type","Part number","Stock type","Description","Baseline quantity","Unit cost","Book value","Status","Counts","First count matched","SAP book at count","Counted quantity","Difference","Value of difference","Last counter","Last counted","Last document","SAP status","Book changed since freeze","Stock type keying","Not in baseline","Note"];
+  const row=it=>{const l=it.last;return [it.aisle,it.b,it.t,it.p,it.s,it.d,it.extra?"":it.q,it.cost??"",it.cost==null?"":it.bv,CLS[it.cls][1],it.ev.length,it.first==null?"":it.first?"Yes":"No",it.bookAt??"",it.fin??"",it.diff??"",it.diff&&it.cost!=null?it.vv:"",l?l.who:"",l&&l.ts?stamp(l.ts):"",l?l.doc:"",l?l.st:"",it.chg?"Yes":"",it.dk?"Yes":"",it.extra?"Yes":"",it.note]};
+  const w=[16,14,8,16,7,38,11,10,12,20,7,10,11,11,11,13,16,16,14,8,10,10,10,40];
+  add("All lines",[head].concat(L.map(row)),w);
+  add("Variances",[head].concat(L.filter(it=>it.diff&&it.counted).sort((a,b)=>Math.abs(b.vv)-Math.abs(a.vv)).map(row)),w);
+  add("No count task",[head].concat(L.filter(it=>it.cls==="none").map(row)),w);
+  add("Offsets",[["Part number","Description","Over at","Stock type","Over by","Short at","Stock type","Short by","Units that offset","Unit cost","Value that offsets","Exact quantity","Same aisle"]]
+    .concat(M.opps.off.rows.map(r=>[r.p,r.u.d||r.d.d,r.u.b,r.u.s,r.u.diff,r.d.b,r.d.s,r.d.diff,r.q,r.u.cost??"",r.v,r.exact?"Yes":"",r.u.aisle===r.d.aisle?"Yes":""])),[16,38,14,7,10,14,7,10,12,10,14,10,10]);
+  const H=[["Storage bin","Part number","Stock type","Count","Document","Counted","Counter","SAP book","Counted quantity","Difference","SAP status","Recount document"]];
+  L.forEach(it=>it.ev.forEach((g,i)=>H.push([it.b,it.p,it.s,i?"Recount "+i:"First count",g.doc,stamp(g.ts),g.who,g.book,g.cnt,g.diff,g.st,g.ref])));
+  add("Count history",H,[14,16,7,12,14,16,16,10,12,10,10,16]);
+  add("Audit checks",[["Check","Result"]].concat(auditChecks(M).map(c=>[c[0]?c[1]:c[2],c[0]?"OK":"Open"])).concat([[],["Sign-off","Name","When","Position at sign-off"]]).concat(SIGN.map(s=>{const g=S.signs[s[0]];return [s[1],g?g.n:"Not signed",g?stamp(g.at):"",g?g.note:""]})),[90,24,18,60]);
+  add("Test counts",[["Sample","Storage bin","Part number","Stock type","Description","Book value","Test count","SAP count","Difference","Result","Tested by","When"]].concat(S.tests.map(t=>{const it=M.byK.get(t.k),r=testRes(M,t),k=t.k.split("|");
+    return [TDIR[t.dir],k[0],k[1],k[2],it?it.d:"",it&&it.cost!=null?it.bv:"",t.q??"",it&&it.fin!=null?it.fin:"",r==="yes"||r==="no"?r3(t.q-it.fin):"",{todo:"Not tested",wait:"Not counted in SAP yet",yes:"Agrees",no:"Differs",gone:"Line no longer in scope"}[r],t.by,stamp(t.at)]})),[18,14,16,7,38,12,10,10,10,22,18,16]);
+  if(S.lenovo){const V=S.lenovo,o=ourOpen(M);add("Lenovo open actions",[["Lenovo open actions workbook",S.files.lenovo],["Snapshot",V.snap?new Date(V.snap).toLocaleDateString("en-US"):""],[],["Site","Process","Open documents or tasks","Open quantity","Over 30 days","Over 90 days","Oldest age in days","Note"]].concat(V.sum.map(r=>[r[0],r[1],r[2]??"n/a",r[3],r[4],r[5],r[6]??"",r[7]]))
+    .concat([[],["Our count documents"],["Open count documents",o.docs],["Book quantity on open counts",o.q],["Lines with a task open",o.open],["Lines waiting on a recount",o.reco],["Lines with no count document",M.T.none],[],["Site","Process","Subtype","Date","Open quantity"]]).concat(V.rows.map(r=>[r[0],r[1],r[2],r[3]?new Date(r[3]).toLocaleDateString("en-US"):"",r[4]])),[30,22,22,14,12,12,16,40])}
+  if(S.tasks)add("Tasks after freeze",[["Confirmed","Warehouse task","Process type","From","To","Part number","Quantity","Confirmed by"]].concat(M.after.map(r=>[stamp(r[6]),r[0],r[7],r[1],r[2],r[3],r[4],r[8]])),[16,16,10,14,14,16,10,18]);
+  add("Definitions",DEFS.concat(OPP.map(o=>[o[1],o[2]])),[34,140]);
+  if(await saveXlsx(wb,"CEVA Wall to wall count control "+new Date().toISOString().slice(0,10)+".xlsx"))toast("Workbook made: summary, by aisle, all "+fmt(L.length)+" lines, variances, offsets and the count history.")});
+
+/* ---------- events ---------- */
+$("views").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;S.view=b.dataset.v;render()});
+const toZone=id=>{S.fZone=id;S.fStat="";S.fQ="";$("fQ").value="";S.view="lines";render()};
+$("aisles").addEventListener("click",e=>{const b=e.target.closest("button[data-z]");if(b)toZone(b.dataset.z)});
+$("tZones").addEventListener("click",e=>{const r=e.target.closest("tr.click[data-z]");if(r)toZone(r.dataset.z)});
+$("fZone").addEventListener("change",e=>{S.fZone=e.target.value;render()});
+$("fStat").addEventListener("change",e=>{S.fStat=e.target.value;render()});
+$("fQ").addEventListener("input",e=>{S.fQ=e.target.value;if(S.M)drawLines(S.M)});
+$("vQ").addEventListener("input",e=>{S.vQ=e.target.value;if(S.M)drawValue(S.M)});
+$("varSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-s]");if(!b)return;S.vSeg=b.dataset.s;render()});
+$("opps").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(!b)return;S.rSeg=b.dataset.o;render()});
+for(const id of ["tLines","tVar","tOpp"])$(id).addEventListener("click",e=>{const p=e.target.closest("tr[data-p]");if(p){S.vSeg="all";S.vQ=p.dataset.p;$("vQ").value=S.vQ;render();return}
+  const r=e.target.closest("[data-k]");if(r)openItem(r.dataset.k)});
+$("file").addEventListener("change",e=>{const F=[...e.target.files];e.target.value="";if(F.length)takeFiles(F)});
+const drop=$("drop");["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{const F=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(F.length)takeFiles(F)});
+$("sStart").addEventListener("change",e=>{if(!S.canEdit)return;const t=Date.parse(e.target.value);if(isNaN(t))return;S.start=t;build();render();persist("meta")});
+$("tScope").addEventListener("change",e=>{const z=e.target.dataset.zone;if(!z||!S.canEdit)return;e.target.checked?S.off.delete(z):S.off.add(z);build();render();persist("meta")});
+/*BOOT*/
+</script>
+</body>
+</html>

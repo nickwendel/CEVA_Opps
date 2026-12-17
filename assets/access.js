@@ -8,8 +8,9 @@ export const LEVELS = ["none", "view", "edit", "full"];
 export const LEVEL_LABEL = { none: "No access", view: "View", edit: "Edit", full: "Full" };
 export const ADMIN = "admin";
 const ROLE_LABEL = { viewer: "Viewer", user: "User", supervisor: "Supervisor", admin: "Admin" };
-/* Tools closed to every group not listed, whatever level is set (the overtime tracker holds pay data). */
-const ONLY = { overtime: ["ceva-white"] };
+/* Tools closed to every group not listed, whatever level is set (the overtime tracker holds pay data; the wall to wall count
+   control is CEVA's own control book for the count and is not for the customer). */
+const ONLY = { overtime: ["ceva-white"], w2wctl: ["ceva-white"] };
 
 const closedTo = (key, groupId) => !!ONLY[key] && groupId !== ADMIN && !ONLY[key].includes(groupId);
 function legacyLevel(d, key) {
