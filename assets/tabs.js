@@ -30,7 +30,8 @@ export const TABS = [
     { id: "resolution", key: "cyclecount", name: "Cycle count resolution", legacy: "cycle-counts/", desc: "First pass accuracy, recounts and how variances end." },
     { id: "requests", key: "countreq", name: "Cycle count requests", legacy: "count-requests/", desc: "Ask for a count and follow it to the result." },
     { id: "wall-to-wall", key: "w2w", name: "Wall to wall inventory", legacy: "wall-to-wall/", desc: "Full physical inventory: count sheets, control center and close out." },
-    { id: "count-control", key: "w2wctl", name: "Wall to wall count control", page: "w2w-control/", desc: "The control book beside the SAP count: progress, value, variances, reconciliation, Lenovo’s open actions and the audit file. CEVA White Collar and admins only." }
+    { id: "count-control", key: "w2wctl", name: "Wall to wall count control", page: "w2w-control/", desc: "The control book beside the SAP count: progress, value, variances, reconciliation, Lenovo’s open actions and the audit file. CEVA White Collar and admins only." },
+    { id: "posting-changes", key: "postchg", name: "Posting change value", page: "posting-changes/", desc: "The two lines of each SAP posting change matched: who made it, its value and what it did to available, blocked and quality stock, with trends over time. CEVA White Collar and admins only." }
   ] },
   { id: "location", name: "Location maintenance", blurb: "Consolidating handling units", subs: [
     { id: "consolidation", key: "consolidation", name: "HU consolidation", legacy: "consolidation/", desc: "SKUs that can go into fewer handling units, with move sheets." }
