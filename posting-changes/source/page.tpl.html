@@ -47,6 +47,7 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
   <div class="navrow"><div class="views" role="tablist" aria-label="Sections" id="views"></div>
     <div class="filters">
       <label for="rangeSeg">Dates</label><div class="segm" id="rangeSeg" role="group" aria-label="Dates"></div>
+      <input type="date" class="dayinp" id="dFrom" aria-label="From date" title="From date"><span style="color:var(--faint)">to</span><input type="date" class="dayinp" id="dTo" aria-label="To date" title="To date">
       <label for="typeSeg">Stock type</label><div class="segm" id="typeSeg" role="group" aria-label="Stock type"></div>
     </div></div>
   <div class="msg" id="msg" hidden></div>
@@ -137,7 +138,7 @@ __DEVBAR__  <dl class="b-stats" id="stats"></dl>
    task. This page matches the two lines, prices them with the unit cost file and shows who did it and what it did to
    the value of available, blocked and quality stock over time. Sandbox: a sample beside the page, own files kept in the browser. */
 const MAX_SHOW=300,DAY=864e5;
-const S={lines:[],cost:new Map(),meta:{},sample:true,canEdit:true,gated:false,myName:"",busy:"",view:"over",range:"all",type:"all",per:"week",fEff:"",fUser:"",fQ:"",show:MAX_SHOW,hold:"A2",M:null};
+const S={lines:[],cost:new Map(),meta:{},sample:true,canEdit:true,gated:false,myName:"",busy:"",view:"over",range:"all",dFrom:"",dTo:"",type:"all",per:"week",fEff:"",fUser:"",fQ:"",show:MAX_SHOW,hold:"A2",M:null};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const str=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n||200);
@@ -222,8 +223,14 @@ function build(){if(!S.lines.length){S.M=null;return}const m=match(S.lines);m.P.
   let last=0;for(const x of m.P)if(x.w>last)last=x.w;m.last=last;m.H={A2:holds(m.P,"A2",last),A3:holds(m.P,"A3",last)};S.M=m;S.show=MAX_SHOW}
 
 /* ---------- the view of the data the filters leave ---------- */
-function shown(){const M=S.M;if(!M)return [];const from=S.range==="all"?0:M.last-(+S.range)*DAY;
-  return M.P.filter(x=>x.w>=from&&(S.type==="all"||x.a===S.type||x.z===S.type))}
+const dayMs=(v,end)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?new Date(+m[1],+m[2]-1,+m[3]+(end?1:0)).getTime():null};
+const isoDay=t=>{const d=new Date(t),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())};
+/* the dates shown: everything, the last 90 or 30 days counted back from the last line in the file, or a range of whole days */
+function span(){const M=S.M;if(S.range==="custom"){const a=dayMs(S.dFrom),b=dayMs(S.dTo,true);return [a==null?0:a,b==null?Infinity:b]}
+  return [S.range==="all"||!M?0:M.last-(+S.range)*DAY,Infinity]}
+const rangeText=()=>S.range==="custom"?(S.dFrom&&S.dTo?dstr(dayMs(S.dFrom))+" to "+dstr(dayMs(S.dTo)):S.dFrom?"From "+dstr(dayMs(S.dFrom)):"Up to "+dstr(dayMs(S.dTo))):({all:"All dates",90:"Last 90 days",30:"Last 30 days"})[S.range];
+function shown(){const M=S.M;if(!M)return [];const [from,to]=span();
+  return M.P.filter(x=>x.w>=from&&x.w<to&&(S.type==="all"||x.a===S.type||x.z===S.type))}
 const bucket={day:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()},
   week:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)).getTime()},
   month:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),1).getTime()}};
@@ -280,6 +287,7 @@ function render(){const M=S.M,F=shown(),chg=F.filter(x=>x.e!=="same");
   if($("devText")){$("devText").textContent=S.sample?"This is the sample: the posting change export you sent on 12/18/2026 and the cost file of 12/9/2026. Nothing here touches the hosted tools or SAP.":"Showing your own files. They are read and kept in this browser only. Nothing here touches the hosted tools or SAP.";$("resetBtn").hidden=S.sample}
   $("loadLbl").hidden=!S.canEdit;$("dropbox").hidden=!S.canEdit;$("xlsBtn").hidden=!M;$("msg").hidden=!S.busy;$("msg").textContent=S.busy;
   seg("rangeSeg",[["all","All"],["90","Last 90 days"],["30","Last 30 days"]],S.range);
+  for(const [id,k] of [["dFrom","dFrom"],["dTo","dTo"]]){const e=$(id);if(e.value!==S[k])e.value=S[k];e.classList.toggle("on",S.range==="custom"&&!!S[k]);e.min=S.meta.first?isoDay(S.meta.first):"";e.max=S.meta.last?isoDay(S.meta.last):""}
   seg("typeSeg",[["all","All"],["A2","Blocked (A2)"],["A3","Quality (A3)"]],S.type);
   seg("perSeg",[["day","By day"],["week","By week"],["month","By month"]],S.per);
   seg("holdSeg",[["A2","Blocked (A2)"],["A3","Quality (A3)"]],S.hold);
@@ -363,7 +371,9 @@ function files(){const m=S.meta,M=S.M;
 
 /* ---------- events ---------- */
 const pick=(id,key,after)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;S[key]=b.dataset.v;if(after)after();render()});
-pick("views","view");pick("rangeSeg","range",()=>S.show=MAX_SHOW);pick("typeSeg","type",()=>S.show=MAX_SHOW);pick("perSeg","per");pick("holdSeg","hold");
+pick("views","view");pick("rangeSeg","range",()=>{S.show=MAX_SHOW;S.dFrom=S.dTo=""});pick("typeSeg","type",()=>S.show=MAX_SHOW);pick("perSeg","per");pick("holdSeg","hold");
+for(const k of ["dFrom","dTo"])$(k).addEventListener("change",e=>{S[k]=e.target.value;if(S.dFrom&&S.dTo&&S.dFrom>S.dTo){const o=k==="dFrom"?"dTo":"dFrom";S[o]=S[k]}
+  S.range=S.dFrom||S.dTo?"custom":"all";S.show=MAX_SHOW;render()});
 $("fEff").addEventListener("change",e=>{S.fEff=e.target.value;S.show=MAX_SHOW;render()});
 $("fUser").addEventListener("change",e=>{S.fUser=e.target.value;S.show=MAX_SHOW;render()});
 let qT;$("fQ").addEventListener("input",e=>{S.fQ=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{S.show=MAX_SHOW;log(shown())},200)});
@@ -395,7 +405,7 @@ const xd=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4):"";
 $("xlsBtn").addEventListener("click",async()=>{const M=S.M;if(!M)return;const F=shown(),chg=F.filter(x=>x.e!=="same"),r2=v=>Math.round((+v||0)*100)/100;
   const wb=XLSX.utils.book_new(),add=(name,aoa,cols)=>{const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"m/d/yyyy h:mm"});ws["!cols"]=cols.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,name)};
   let out=0,back=0,net=0,d2=0,d3=0;for(const x of chg){net+=x.dA;if(x.dA<0)out-=x.dA;else back+=x.dA;d2+=x.d2;d3+=x.d3}
-  const rg={all:"All dates",90:"Last 90 days",30:"Last 30 days"}[S.range],ty={all:"All stock types",A2:"Blocked (A2)",A3:"Quality (A3)"}[S.type];
+  const rg=rangeText(),ty={all:"All stock types",A2:"Blocked (A2)",A3:"Quality (A3)"}[S.type];
   add("Summary",[["CEVA Logistics · Posting change value"],[S.sample?"Sample data (sandbox)":S.hosted?"CEVA Ops":"Sandbox"],[],["Posting change export",S.meta.file],["Cost file",S.meta.cost||"none"],["Dates in the file",dstr(S.meta.first)+" to "+dstr(S.meta.last)],["Shown",rg+", "+ty],["Workbook made",stamp(Date.now())],[],
     ["Posting changes matched",F.length],["Changed the stock type or part",chg.length],["Value taken out of available",r2(out)],["Value returned to available",r2(back)],["Net effect on available",r2(net)],["Net into blocked (A2)",r2(d2)],["Net into quality (A3)",r2(d3)],["Lines not matched",M.U.length],["Posting changes left out (no location, no change)",S.meta.skipT||0],[],
     ["Value is quantity x unit cost. Net figures are what posting changes did in the dates shown, not the SAP stock balance."]],[46,44]);
