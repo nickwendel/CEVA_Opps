@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Posting Change Value</title>
+__META__
+__STYLE__
+<style>
+.devbar{margin-top:1em;border:1px dashed rgba(232,163,61,.55);border-radius:8px;padding:.7rem 1rem;color:var(--muted);line-height:1.5;display:flex;flex-wrap:wrap;gap:.6em 1em;align-items:center}
+.devbar b{color:var(--warn)}.devbar p{margin:0;flex:1 1 22em;min-width:0}
+.devtag{font:700 .5em/1 var(--f);letter-spacing:.6px;text-transform:uppercase;color:var(--warn);border:1px solid rgba(232,163,61,.55);border-radius:5px;padding:.25em .45em;vertical-align:middle;margin-left:.5em}
+:root{--c-out:#e76624;--c-back:#338ced;--c-a2:#d28e05;--c-a3:#9887ef;--c-n:#00a888}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:1em}
+svg.ch{display:block;width:100%;height:auto;touch-action:pan-y}
+svg.ch .g{stroke:var(--line);stroke-width:1}svg.ch .z{stroke:var(--line-light);stroke-width:1}
+svg.ch .x{stroke:var(--muted);stroke-width:1;opacity:0}
+.legend i.d{height:0;width:1.5em;border-top:2px dashed var(--muted);border-radius:0;background:none!important}
+#tip{position:fixed;z-index:40;pointer-events:none;background:var(--bg);border:1px solid var(--line-light);border-radius:8px;padding:.55em .75em;font:600 12px/1.5 var(--f);box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:22em}
+#tip b{display:block;margin-bottom:.15em}#tip span{display:flex;justify-content:space-between;gap:1.4em;color:var(--muted)}#tip span em{font-style:normal;color:var(--fg);font-variant-numeric:tabular-nums}
+#tip i{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.45em}
+.duo{display:inline-flex;width:11em;height:.55em;gap:2px;vertical-align:middle;margin-right:.6em}
+.duo i{display:block;height:100%;border-radius:2px;min-width:0}
+.pill.e-blk,.pill.e-qin{background:rgba(231,102,36,.16);color:#f08a55;border-color:rgba(231,102,36,.5)}
+.pill.e-rel,.pill.e-qout{background:rgba(51,140,237,.16);color:#6aabf1;border-color:rgba(51,140,237,.5)}
+td.wrap{white-space:normal;min-width:14em;color:var(--muted)}
+.defs{color:var(--muted);line-height:1.6;max-width:110ch;margin:0;padding-left:1.2em}.defs b{color:var(--fg)}.defs li{margin-bottom:.35em}
+.dsc{display:block;color:var(--faint);max-width:20em;overflow:hidden;text-overflow:ellipsis;font-size:.88em}
+.filters{display:flex;flex-wrap:wrap;gap:.6em 1em;align-items:center}
+.filters label{font:600 .75em/1 var(--f);letter-spacing:.5px;text-transform:uppercase;color:var(--faint);margin-right:-.4em}
+</style>
+</head>
+<body>
+<div id="app" class="app gut">
+  <header class="top">
+    <div class="brand">
+      <div class="logo-plate"><img src="__LOGO__" alt="CEVA Logistics"></div>
+      <div><h1 class="b-title">Posting change value__TAG__</h1><div class="status-line" id="status"></div></div>
+    </div>
+    <div class="controls">
+      <label class="btn" id="loadLbl">Load an export<input type="file" id="fileIn" accept=".xlsx,.xls,.XLSX" multiple></label>
+      <button type="button" class="btn" id="xlsBtn">Export to Excel</button>
+    </div>
+  </header>
+__DEVBAR__  <dl class="b-stats" id="stats"></dl>
+  <div class="navrow"><div class="views" role="tablist" aria-label="Sections" id="views"></div>
+    <div class="filters">
+      <label for="rangeSeg">Dates</label><div class="segm" id="rangeSeg" role="group" aria-label="Dates"></div>
+      <label for="typeSeg">Stock type</label><div class="segm" id="typeSeg" role="group" aria-label="Stock type"></div>
+    </div></div>
+  <div class="msg" id="msg" hidden></div>
+
+  <div class="panels" id="vOver" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Value over time</h2><span class="p-count" id="cPer"></span>
+        <span class="p-page" style="text-transform:none;letter-spacing:0"><div class="segm" id="perSeg" role="group" aria-label="Group by"></div></span></header>
+      <div class="p-body"><div class="charts">
+        <div><h3 class="k" style="margin:.2em 0 .1em;font:700 .95em/1.3 var(--f)">Value taken out of and returned to available stock</h3>
+          <div class="legend"><span><i style="background:var(--c-out)"></i>Taken out of available (blocked or sent to quality)</span><span><i style="background:var(--c-back)"></i>Returned to available</span><span><i class="d"></i>Trend</span></div>
+          <div id="ch1"></div><div class="cap" id="cap1"></div></div>
+        <div><h3 style="margin:.2em 0 .1em;font:700 .95em/1.3 var(--f)">Net effect on available stock value</h3>
+          <div class="legend"><span><i style="background:var(--c-back)"></i>More returned than taken out</span><span><i style="background:var(--c-out)"></i>More taken out than returned</span><span><i class="d"></i>Trend</span></div>
+          <div id="ch2"></div><div class="cap" id="cap2"></div></div>
+        <div><h3 style="margin:.2em 0 .1em;font:700 .95em/1.3 var(--f)">Running value put into blocked and quality stock by posting changes</h3>
+          <div class="legend"><span><i style="background:var(--c-a2)"></i>Blocked (A2)</span><span><i style="background:var(--c-a3)"></i>Quality (A3)</span></div>
+          <div id="ch3"></div><div class="cap" id="cap3"></div></div>
+        <div><h3 style="margin:.2em 0 .1em;font:700 .95em/1.3 var(--f)">Posting changes that changed the stock type</h3>
+          <div class="legend"><span><i style="background:var(--c-n)"></i>Posting changes</span><span><i class="d"></i>Trend</span></div>
+          <div id="ch4"></div><div class="cap" id="cap4"></div></div>
+      </div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>What the posting changes did</h2><span class="p-page">Value = quantity x unit cost</span></header>
+      <div class="p-body scroll"><table id="tEff"></table></div></section>
+    <div class="two">
+      <section class="b-panel"><header class="p-head"><h2>Part numbers with the most value moved</h2></header><div class="p-body scroll"><table id="tParts"></table></div></section>
+      <section class="b-panel"><header class="p-head"><h2>Locations with the most value moved</h2></header><div class="p-body scroll"><table id="tBins"></table></div></section>
+    </div>
+    <section class="b-panel"><header class="p-head"><h2>The numbers behind the charts</h2><span class="p-page" id="perHint"></span></header>
+      <div class="p-body scroll" style="max-height:26em;overflow:auto"><table id="tPer"></table></div></section>
+  </div>
+
+  <div class="panels" id="vWho" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>By user</h2><span class="p-count" id="cWho"></span><span class="p-page">Select a user to see their posting changes in the log</span></header>
+      <div class="p-body"><div class="legend" style="margin:0 0 .6em"><span><i style="background:var(--c-out)"></i>Taken out of available</span><span><i style="background:var(--c-back)"></i>Returned to available</span></div>
+        <div class="scroll"><table id="tWho"></table></div></div></section>
+  </div>
+
+  <div class="panels" id="vLog" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Every matched posting change</h2><span class="p-count" id="cLog"></span><span class="p-page" id="logHint"></span></header>
+      <div class="p-body">
+        <div class="tools" style="margin-top:0">
+          <select class="inp sel" id="fEff" aria-label="What it did"></select>
+          <select class="inp sel" id="fUser" aria-label="User"></select>
+          <input class="inp" id="fQ" type="search" placeholder="Part number, location, handling unit or task" aria-label="Search">
+        </div>
+        <div class="scroll"><table id="tLog"></table></div>
+        <button type="button" class="btn more" id="moreBtn" hidden>Show more</button></div></section>
+  </div>
+
+  <div class="panels" id="vHold" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Put on hold, then released</h2>
+        <span class="p-page" style="text-transform:none;letter-spacing:0"><div class="segm" id="holdSeg" role="group" aria-label="Which stock type"></div></span></header>
+      <div class="p-body"><p class="hint" id="holdHint"></p><div class="ag" id="holdTiles"></div></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Still on hold in this file</h2><span class="p-count" id="cOpen"></span><span class="p-page">Oldest first</span></header>
+      <div class="p-body scroll"><table id="tOpen"></table></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Released after a hold</h2><span class="p-count" id="cClosed"></span><span class="p-page">Longest hold first</span></header>
+      <div class="p-body scroll"><table id="tClosed"></table></div></section>
+  </div>
+
+  <div class="panels" id="vData" style="margin-top:1.2em" hidden>
+    <section class="b-panel"><header class="p-head"><h2>Files</h2><span class="p-page">__KEPT__</span></header>
+      <div class="p-body">
+        <div class="dropbox" id="dropbox"><b>Drop the posting change export and, if it has changed, the cost file here</b>
+          <span>The posting change export is the SAP warehouse task list with the Stock Type column. The cost file is the one used by the inventory tools (Material Number and Unit Cost).</span>
+          <label class="btn primary">Choose files<input type="file" id="fileIn2" accept=".xlsx,.xls,.XLSX" multiple></label></div>
+        <div class="files" id="files"></div>
+        <button type="button" class="btn ghost" id="newBtn" hidden>Remove the saved files</button></div></section>
+    <section class="b-panel"><header class="p-head"><h2>How the lines are matched and valued</h2></header>
+      <div class="p-body"><ul class="defs">
+        <li><b>Two lines, one posting change.</b> SAP writes each posting change as two lines with the same warehouse task: the stock as it was (the line with the source location, or the handling unit) and the stock as it is now (the line with the destination location). They are matched on task, part number, location and quantity.</li>
+        <li><b>Part number changes.</b> Lines left over in a task that share the location and quantity but not the part number are matched as a part number change.</li>
+        <li><b>User.</b> The user is Confirmed By. In this export it is always the same as Created By.</li>
+        <li><b>Value.</b> Quantity x unit cost from the cost file (dashes and leading zeros dropped, highest cost when a part has several). A part with no cost counts as zero and is flagged.</li>
+        <li><b>What it did.</b> Available stock is unrestricted stock (A1, and SOI unrestricted AA). A1 to A2 takes value out of available into blocked. A2 to A1 returns it. A1 to A3 and A3 to A1 do the same for quality. A2 to A3 and A3 to A2 move value between blocked and quality without touching available.</li>
+        <li><b>No change.</b> Posting changes with no location where both lines have the same stock type (the ones raised with picks) change no value. They are counted and left out of the log.</li>
+        <li><b>Hold and release.</b> A posting change into blocked or quality is linked to the next posting change out of it for the same handling unit and part number (location and part number when the line has no handling unit), oldest first. Stock that was received straight into blocked or quality, or left it some other way, cannot be linked from this file.</li>
+      </ul></div></section>
+    <section class="b-panel"><header class="p-head"><h2>Lines that could not be matched</h2><span class="p-count" id="cUn"></span></header>
+      <div class="p-body scroll"><table id="tUn"></table></div></section>
+  </div>
+  <p class="note" id="foot"></p>
+</div>
+<div id="tip" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+/* Posting change value. SAP writes a posting change (for example unrestricted to blocked) as two lines on one warehouse
+   task. This page matches the two lines, prices them with the unit cost file and shows who did it and what it did to
+   the value of available, blocked and quality stock over time. Sandbox: a sample beside the page, own files kept in the browser. */
+const MAX_SHOW=300,DAY=864e5;
+const S={lines:[],cost:new Map(),meta:{},sample:true,canEdit:true,gated:false,myName:"",busy:"",view:"over",range:"all",type:"all",per:"week",fEff:"",fUser:"",fQ:"",show:MAX_SHOW,hold:"A2",M:null};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const str=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n||200);
+const up=v=>str(v).toUpperCase();
+const fmt=n=>(+n||0).toLocaleString("en-US",{maximumFractionDigits:3});
+const cnt=(n,w,pl)=>fmt(n)+" "+(n===1?w:pl||w+"s");
+const money=v=>v==null||!isFinite(v)?"":(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",Math.abs(v)>=1000?{maximumFractionDigits:0}:{minimumFractionDigits:2,maximumFractionDigits:2});
+const big=v=>{if(v==null||!isFinite(v))return "";const a=Math.abs(v),s=v<0?"-":"";return a>=1e9?s+"$"+(a/1e9).toFixed(2)+"B":a>=1e6?s+"$"+(a/1e6).toFixed(a>=1e8?0:1)+"M":a>=1e3?s+"$"+(a/1e3).toFixed(0)+"K":s+"$"+a.toFixed(0)};
+const smon=v=>(v>0?"+":"")+money(v),sbig=v=>(v>0?"+":"")+big(v);
+const stamp=t=>t?new Date(t).toLocaleString("en-US",{month:"numeric",day:"numeric",year:"2-digit",hour:"numeric",minute:"2-digit"}):"";
+const dstr=t=>t?new Date(t).toLocaleDateString("en-US",{month:"numeric",day:"numeric",year:"numeric"}):"";
+const pnorm=p=>String(p==null?"":p).toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^0+(?=.)/,"");
+const costOf=p=>{const v=S.cost.get(pnorm(p));return typeof v==="number"&&v>0?v:null};
+let toastT;function toast(t,ms){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,ms||7000)}
+
+const TYPE={A1:"Unrestricted (A1)",A2:"Blocked (A2)",A3:"Quality (A3)",AA:"SOI unrestricted (AA)"};
+const tname=t=>TYPE[t]||t||"none";
+const AVAIL=t=>t==="A1"||t==="AA";
+const EFF={blk:"Blocked",rel:"Released from blocked",qin:"Sent to quality",qout:"Released from quality",b2q:"Blocked to quality",q2b:"Quality to blocked",own:"LOI and SOI change",pn:"Part number change",same:"No stock type change"};
+const EORD=["blk","rel","qin","qout","b2q","q2b","own","pn","same"];
+
+/* ---------- reading the files ---------- */
+/* SAP dates come out of Excel as a day number and a fraction of a day. Both are site local time. */
+function when(d,t){let ms=null;
+  if(typeof d==="number"&&d>20000){const u=new Date(Math.round((Math.floor(d)-25569)*DAY));ms=new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate()).getTime();if(d%1)ms+=Math.round((d%1)*DAY)}
+  else if(typeof d==="string"&&d.trim()){const m=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(d.trim()),x=m?new Date(+m[3],+m[1]-1,+m[2]).getTime():Date.parse(d);if(!isNaN(x))ms=x}
+  if(ms==null)return 0;
+  if(typeof t==="number")ms+=Math.round((t%1)*DAY);else if(typeof t==="string"){const m=/^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t.trim());if(m)ms+=(+m[1]*3600+ +m[2]*60+ +(m[3]||0))*1000}
+  return ms}
+const idn=v=>typeof v==="number"?String(Math.round(v)):up(v);
+/* A line is [task, time, user, part, description, source location, destination location, quantity, stock type, handling unit, process type]. */
+function readFile(bytes){
+  const wb=XLSX.read(bytes,{type:"array",dense:true}),ws=wb.Sheets[wb.SheetNames[0]],A=ws?XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true}):[];
+  if(A.length<2)throw new Error("empty");
+  const H=A[0].map(h=>str(h).toLowerCase()),c=n=>H.indexOf(n.toLowerCase());
+  if(c("Unit Cost")>=0&&c("Material Number")>=0){const iP=c("Material Number"),iC=c("Unit Cost"),K=[];
+    for(let i=1;i<A.length;i++){const p=pnorm(A[i][iP]),v=A[i][iC];if(p&&typeof v==="number"&&v>0)K.push([p,v])}return {kind:"cost",rows:K}}
+  const iT=c("Warehouse Task"),iS=c("Stock Type");
+  if(iT<0||c("Product")<0)throw new Error("unknown");
+  if(iS<0)throw new Error("notype");
+  const I=["Confirmation Date","Confirmation Time","Confirmed By","Product","Product Short Description","Source Storage Bin","Destination Bin","Act Dest Qty Alt UoM","Source Handling Unit","Whse Process Type","Whse Process Category Desc."].map(c);
+  const L=[];
+  for(let i=1;i<A.length;i++){const r=A[i];if(r[iT]===""||r[iT]==null)continue;
+    if(I[10]>=0&&r[I[10]]&&!/posting/i.test(String(r[I[10]])))continue;
+    L.push([idn(r[iT]),when(r[I[0]],r[I[1]]),up(r[I[2]]),up(r[I[3]]),str(r[I[4]],50),up(r[I[5]]),up(r[I[6]]),+r[I[7]]||0,up(r[iS]),I[8]>=0?idn(r[I[8]]):"",I[9]>=0?idn(r[I[9]]):""])}
+  if(!L.length)throw new Error("nopost");
+  return {kind:"lines",rows:L}}
+/* Tasks with no location and one stock type change nothing: count them and keep the rest. */
+function keep(L){const T=new Map();L.forEach(l=>{const g=T.get(l[0]);g?g.push(l):T.set(l[0],[l])});
+  const out=[];let skipT=0,skipL=0,first=0,last=0;
+  for(const g of T.values()){for(const l of g){if(l[1]){if(!first||l[1]<first)first=l[1];if(l[1]>last)last=l[1]}}
+    if(g.every(l=>!l[5]&&!l[6])&&new Set(g.map(l=>l[8])).size===1){skipT++;skipL+=g.length}else for(const l of g)out.push(l)}
+  return {lines:out,skipT,skipL,first,last,n:L.length}}
+function setCost(K){K.forEach(([p,v])=>{const o=S.cost.get(p);if(!(o>=v))S.cost.set(p,v)})}
+
+/* ---------- matching the two lines of each posting change ---------- */
+function match(L){const T=new Map();L.forEach(l=>{const g=T.get(l[0]);g?g.push(l):T.set(l[0],[l])});
+  const P=[],U=[],put=(m,k,l)=>{const a=m.get(k);a?a.push(l):m.set(k,[l])};
+  const mk=(f,t)=>({t:f[0],w:f[1]||t[1],u:f[2]||t[2],p:f[3],p2:t[3]!==f[3]?t[3]:"",d:f[4]||t[4],b:f[5]||t[6]||"",q:f[7],hu:f[9],a:f[8],z:t[8],pt:f[10]});
+  for(const g of T.values()){const F=new Map(),D=new Map();
+    for(const l of g){const from=!l[5]&&!l[6]?!!l[9]:!!l[5];put(from?F:D,l[3]+"|"+(l[5]||l[6])+"|"+l[7],l)}
+    const lf=[],lt=[];
+    for(const [k,f] of F){const t=D.get(k)||[],n=Math.min(f.length,t.length);for(let i=0;i<n;i++)P.push(mk(f[i],t[i]));for(let i=n;i<f.length;i++)lf.push(f[i]);if(t.length)D.set(k,t.slice(n))}
+    for(const t of D.values())for(const x of t)lt.push(x);
+    for(const f of lf){const i=lt.findIndex(t=>t[6]===f[5]&&t[7]===f[7]&&t[3]!==f[3]);if(i>=0){P.push(mk(f,lt[i]));lt.splice(i,1)}else U.push(["Before",f])}
+    for(const t of lt)U.push(["After",t])}
+  return {P,U}}
+function price(P){for(const x of P){const c1=costOf(x.p),c2=x.p2?costOf(x.p2):c1,v1=c1==null?0:x.q*c1,v2=c2==null?0:x.q*c2;
+    x.c=c1;x.nc=c1==null||c2==null;x.v=x.p2?v2-v1:v1;
+    x.e=x.p2?"pn":x.a===x.z?"same":(x.a==="AA"||x.z==="AA")?"own":({A1A2:"blk",A2A1:"rel",A1A3:"qin",A3A1:"qout",A2A3:"b2q",A3A2:"q2b"})[x.a+x.z]||"same";
+    x.dA=(AVAIL(x.z)?v2:0)-(AVAIL(x.a)?v1:0);x.d2=(x.z==="A2"?v2:0)-(x.a==="A2"?v1:0);x.d3=(x.z==="A3"?v2:0)-(x.a==="A3"?v1:0)}}
+/* Stock put into a held stock type and the posting change that later took it out, by handling unit and part number, oldest first. */
+function holds(P,held,asOf){const open=new Map(),closed=[];let orphan=0;
+  for(const x of P){if(x.a===x.z&&!x.p2)continue;
+    if(x.z===held&&x.a!==held){const p=x.p2||x.p,k=(x.hu?"H"+x.hu:"B"+x.b)+"|"+p,o={p,d:x.d,hu:x.hu,b:x.b,q:x.q,c:costOf(p),u:x.u,w:x.w};const a=open.get(k);a?a.push(o):open.set(k,[o])}
+    else if(x.a===held&&x.z!==held){const k=(x.hu?"H"+x.hu:"B"+x.b)+"|"+x.p,a=open.get(k);let q=x.q;
+      while(q>0&&a&&a.length){const o=a[0],t=Math.min(q,o.q);closed.push({p:o.p,d:o.d,hu:o.hu,b:x.b,q:t,v:o.c==null?null:t*o.c,u1:o.u,w1:o.w,u2:x.u,w2:x.w,days:(x.w-o.w)/DAY,to:x.z});o.q-=t;q-=t;if(o.q<=0)a.shift()}
+      if(q>0)orphan++}}
+  const still=[];for(const a of open.values())for(const o of a)still.push(Object.assign(o,{v:o.c==null?null:o.q*o.c,days:(asOf-o.w)/DAY}));
+  still.sort((a,b)=>a.w-b.w);closed.sort((a,b)=>b.days-a.days);return {closed,still,orphan}}
+function build(){if(!S.lines.length){S.M=null;return}const m=match(S.lines);m.P.sort((a,b)=>a.w-b.w||(a.t<b.t?-1:a.t>b.t?1:0));price(m.P);
+  let last=0;for(const x of m.P)if(x.w>last)last=x.w;m.last=last;m.H={A2:holds(m.P,"A2",last),A3:holds(m.P,"A3",last)};S.M=m;S.show=MAX_SHOW}
+
+/* ---------- the view of the data the filters leave ---------- */
+function shown(){const M=S.M;if(!M)return [];const from=S.range==="all"?0:M.last-(+S.range)*DAY;
+  return M.P.filter(x=>x.w>=from&&(S.type==="all"||x.a===S.type||x.z===S.type))}
+const bucket={day:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()},
+  week:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)).getTime()},
+  month:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),1).getTime()}};
+const nextB={day:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()},week:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+7).getTime()},month:t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth()+1,1).getTime()}};
+const plabel=(t,per)=>per==="month"?new Date(t).toLocaleDateString("en-US",{month:"short",year:"numeric"}):(per==="week"?"Week of ":"")+new Date(t).toLocaleDateString("en-US",{month:"numeric",day:"numeric",year:"2-digit"});
+function periods(F,per){const B=new Map();let lo=0,hi=0;
+  for(const x of F){if(x.e==="same"||!x.w)continue;const k=bucket[per](x.w);if(!lo||k<lo)lo=k;if(k>hi)hi=k;
+    let b=B.get(k);if(!b)B.set(k,b={k,out:0,back:0,net:0,n:0,d2:0,d3:0});b.n++;b.net+=x.dA;if(x.dA<0)b.out-=x.dA;else b.back+=x.dA;b.d2+=x.d2;b.d3+=x.d3}
+  const R=[];if(!lo)return R;let c2=0,c3=0;
+  for(let k=lo;k<=hi;k=nextB[per](k)){const b=B.get(k)||{k,out:0,back:0,net:0,n:0,d2:0,d3:0};c2+=b.d2;c3+=b.d3;b.c2=c2;b.c3=c3;R.push(b)}
+  return R}
+/* least squares line through the values, by position */
+function trend(v){const n=v.length;if(n<3)return null;let sx=0,sy=0,sxy=0,sxx=0;v.forEach((y,i)=>{sx+=i;sy+=y;sxy+=i*y;sxx+=i*i});const d=n*sxx-sx*sx;if(!d)return null;const m=(n*sxy-sx*sy)/d;return {m,b:(sy-m*sx)/n}}
+
+/* ---------- charts: plain SVG, one value axis, a hover read out for each period ---------- */
+const CH=new Map();
+function chart(id,X,series,o){o=o||{};const el=$(id);if(!X.length){el.innerHTML='<div class="empty"><span>No posting changes in this view.</span></div>';CH.delete(id);return}
+  const W=640,Hh=250,L=52,R=10,T=10,B=24,pw=W-L-R,ph=Hh-T-B,n=X.length,f=o.fmt||big;
+  let lo=0,hi=0;series.forEach(s=>s.v.forEach(y=>{if(y<lo)lo=y;if(y>hi)hi=y}));if(hi===lo)hi=lo+1;
+  const stepRaw=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log10(stepRaw))),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=stepRaw);
+  lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const y=v=>T+ph-(v-lo)/(hi-lo)*ph,slot=pw/n,xc=i=>L+slot*(i+.5);
+  let g="";for(let v=lo;v<=hi+step/2;v+=step)g+=`<line class="${Math.abs(v)<step/1e6?"z":"g"}" x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${L-6}" y="${(y(v)+3.5).toFixed(1)}" text-anchor="end">${esc(f(Math.abs(v)<step/1e6?0:v))}</text>`;
+  const every=Math.max(1,Math.ceil(n/7));for(let i=0;i<n;i+=every)g+=`<text x="${xc(i).toFixed(1)}" y="${Hh-7}" text-anchor="middle">${esc(o.xl(X[i]))}</text>`;
+  const bars=series.filter(s=>s.bar),bw=Math.max(1,Math.min(26,(slot-Math.min(4,slot*.25))/bars.length-(bars.length>1?1:0)));
+  bars.forEach((s,j)=>{s.v.forEach((v,i)=>{if(!v)return;const x=xc(i)-(bars.length*bw+(bars.length-1))/2+j*(bw+1),y0=y(0),y1=y(v),h=Math.max(1,Math.abs(y1-y0)),r=Math.min(3,bw/2,h);
+      const col=s.neg&&v<0?s.neg:s.c,top=Math.min(y0,y1);
+      g+=v>0?`<path fill="${col}" d="M${x.toFixed(1)},${y0.toFixed(1)}v${(-(h-r)).toFixed(1)}q0,${-r} ${r},${-r}h${(bw-2*r).toFixed(1)}q${r},0 ${r},${r}v${(h-r).toFixed(1)}z"/>`
+        :`<path fill="${col}" d="M${x.toFixed(1)},${y0.toFixed(1)}v${(h-r).toFixed(1)}q0,${r} ${r},${r}h${(bw-2*r).toFixed(1)}q${r},0 ${r},${-r}v${(-(h-r)).toFixed(1)}z"/>`})});
+  series.filter(s=>!s.bar).forEach(s=>{g+=`<polyline fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" points="${s.v.map((v,i)=>xc(i).toFixed(1)+","+y(v).toFixed(1)).join(" ")}"/>`;
+    const e=s.v.length-1;g+=`<circle cx="${xc(e).toFixed(1)}" cy="${y(s.v[e]).toFixed(1)}" r="3.5" fill="${s.c}" stroke="var(--card)" stroke-width="2"/>`});
+  series.forEach(s=>{if(!s.trend)return;const t=trend(s.v);s.t=t;if(!t)return;const cl=v=>Math.max(lo,Math.min(hi,v));
+    g+=`<line stroke="${s.tc||s.c}" stroke-width="2" stroke-dasharray="6 4" x1="${xc(0).toFixed(1)}" y1="${y(cl(t.b)).toFixed(1)}" x2="${xc(n-1).toFixed(1)}" y2="${y(cl(t.b+t.m*(n-1))).toFixed(1)}"/>`});
+  el.innerHTML=`<svg class="ch" data-ch="${id}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(o.label||"")}">${g}<line class="x" y1="${T}" y2="${T+ph}"/></svg>`;
+  CH.set(id,{X,series,o,L,slot,W,n,f})}
+function tipMove(e){const sv=e.target.closest&&e.target.closest("svg.ch"),tip=$("tip");
+  document.querySelectorAll("svg.ch .x").forEach(l=>l.style.opacity=0);
+  if(!sv){tip.hidden=true;return}const c=CH.get(sv.dataset.ch);if(!c){tip.hidden=true;return}
+  const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*c.W,i=Math.floor((px-c.L)/c.slot);
+  if(i<0||i>=c.n){tip.hidden=true;return}
+  const x=c.L+c.slot*(i+.5),ln=sv.querySelector(".x");ln.setAttribute("x1",x);ln.setAttribute("x2",x);ln.style.opacity=.6;
+  tip.innerHTML=`<b>${esc(c.o.tl(c.X[i]))}</b>`+c.series.map(s=>`<span><span><i style="background:${s.neg&&s.v[i]<0?s.neg:s.c}"></i>${esc(s.name)}</span><em>${esc((s.sign?(s.v[i]>0?"+":""):"")+(c.o.tf||money)(s.v[i]))}</em></span>`).join("");
+  tip.hidden=false;const tw=tip.offsetWidth,th=tip.offsetHeight;
+  tip.style.left=Math.max(8,Math.min(innerWidth-tw-8,e.clientX+14))+"px";tip.style.top=Math.max(8,Math.min(innerHeight-th-8,e.clientY-th-12))+"px"}
+document.addEventListener("pointermove",tipMove);document.addEventListener("pointerdown",tipMove);
+document.addEventListener("scroll",()=>{$("tip").hidden=true},true);
+
+/* ---------- drawing ---------- */
+const seg=(id,opts,cur)=>{$(id).innerHTML=opts.map(o=>`<button type="button" data-v="${o[0]}" aria-pressed="${cur===o[0]}">${esc(o[1])}</button>`).join("")};
+const th=(cols)=>"<thead><tr>"+cols.map(c=>`<th${c[1]?' class="t"':""}>${esc(c[0])}</th>`).join("")+"</tr></thead>";
+const signed=v=>`<td class="${v>0.005?"pos":v<-0.005?"neg":""}">${v?esc(smon(v)):"$0"}</td>`;
+const epill=e=>`<span class="pill e-${e}">${esc(EFF[e])}</span>`;
+function render(){const M=S.M,F=shown(),chg=F.filter(x=>x.e!=="same");
+  if($("devText")){$("devText").textContent=S.sample?"This is the sample: the posting change export you sent on 12/18/2026 and the cost file of 12/9/2026. Nothing here touches the hosted tools or SAP.":"Showing your own files. They are read and kept in this browser only. Nothing here touches the hosted tools or SAP.";$("resetBtn").hidden=S.sample}
+  $("loadLbl").hidden=!S.canEdit;$("dropbox").hidden=!S.canEdit;$("xlsBtn").hidden=!M;$("msg").hidden=!S.busy;$("msg").textContent=S.busy;
+  seg("rangeSeg",[["all","All"],["90","Last 90 days"],["30","Last 30 days"]],S.range);
+  seg("typeSeg",[["all","All"],["A2","Blocked (A2)"],["A3","Quality (A3)"]],S.type);
+  seg("perSeg",[["day","By day"],["week","By week"],["month","By month"]],S.per);
+  seg("holdSeg",[["A2","Blocked (A2)"],["A3","Quality (A3)"]],S.hold);
+  const views=[["over","Overview"],["who","By user"],["log","Log",F.length],["hold","Hold and release"],["data","Data"]];
+  $("views").innerHTML=views.map(v=>`<button type="button" class="view" role="tab" data-v="${v[0]}" aria-selected="${S.view===v[0]}">${v[1]}${v[2]!=null?` <span class="n">${fmt(v[2])}</span>`:""}</button>`).join("");
+  ["Over","Who","Log","Hold","Data"].forEach(v=>$("v"+v).hidden=S.view!==v.toLowerCase()||(!M&&v!=="Data")||S.gated);
+  if(!M){$("stats").innerHTML="";$("status").textContent="";files();return}
+  let out=0,back=0,net=0,d2=0,d3=0,nOut=0,nBack=0,nc=0;const users=new Set();
+  for(const x of chg){net+=x.dA;if(x.dA<0){out-=x.dA;nOut++}else if(x.dA>0){back+=x.dA;nBack++}d2+=x.d2;d3+=x.d3;if(x.nc)nc++;users.add(x.u)}
+  $("status").innerHTML=`<span><span class="dot ok"></span><b>${esc(S.meta.file||"")}</b></span><span>${esc(dstr(S.meta.first))} to ${esc(dstr(S.meta.last))}</span><span>${cnt(S.meta.lines||0,"line")} read</span>`+(S.meta.at?`<span>Loaded ${esc(stamp(S.meta.at))}${S.meta.byName?" by "+esc(S.meta.byName):""}</span>`:"")+(nc?`<span>${cnt(nc,"posting change")} with no unit cost</span>`:"");
+  const tile=(k,v,sub,cls)=>`<div${cls?` class="${cls}"`:""}><dt>${esc(k)}</dt><dd>${esc(v)}</dd><div class="sub">${esc(sub)}</div></div>`;
+  $("stats").innerHTML=tile("Posting changes matched",fmt(F.length),fmt(chg.length)+" changed the stock type or part")+tile("Taken out of available",big(out),cnt(nOut,"posting change"))
+    +tile("Returned to available",big(back),cnt(nBack,"posting change"))+tile("Net effect on available",sbig(net)||"$0",net<0?"More taken out than returned":"More returned than taken out",net<0?"warn":"")
+    +tile("Net into blocked (A2)",sbig(d2)||"$0","By posting changes in this view")+tile("Net into quality (A3)",sbig(d3)||"$0","By posting changes in this view")+tile("Users",fmt(users.size),"Made a posting change");
+  if(S.view==="over")over(F,chg);else if(S.view==="who")who(chg);else if(S.view==="log")log(F);else if(S.view==="hold")hold();else files();
+  $("foot").textContent="Value is quantity x unit cost from the cost file. The net figures show what posting changes did inside the dates shown. They are not the SAP stock balance, because stock also enters and leaves blocked and quality through receipts and issues that are not posting changes. Also left out: "+cnt(S.meta.skipT||0,"posting change")+" with no location and the same stock type on both lines, which change no value."}
+function over(F,chg){const per=S.per,R=periods(F,per),xl=b=>new Date(b.k).toLocaleDateString("en-US",per==="month"?{month:"short"}:{month:"numeric",day:"numeric"}),tl=b=>plabel(b.k,per),unit=per==="day"?"day":per;
+  $("cPer").textContent=cnt(R.length,unit);
+  const s1=[{name:"Taken out of available",c:"var(--c-out)",bar:1,trend:1,v:R.map(b=>b.out)},{name:"Returned to available",c:"var(--c-back)",bar:1,trend:1,v:R.map(b=>b.back)}];
+  chart("ch1",R,s1,{xl,tl,label:"Value taken out of and returned to available stock by "+unit});
+  const s2=[{name:"Net effect on available",c:"var(--c-back)",neg:"var(--c-out)",bar:1,trend:1,tc:"var(--muted)",sign:1,v:R.map(b=>b.net)}];
+  chart("ch2",R,s2,{xl,tl,label:"Net effect on available stock value by "+unit});
+  const s3=[{name:"Blocked (A2)",c:"var(--c-a2)",sign:1,v:R.map(b=>b.c2)},{name:"Quality (A3)",c:"var(--c-a3)",sign:1,v:R.map(b=>b.c3)}];
+  chart("ch3",R,s3,{xl,tl,label:"Running value put into blocked and quality stock"});
+  const s4=[{name:"Posting changes",c:"var(--c-n)",bar:1,trend:1,tc:"var(--muted)",v:R.map(b=>b.n)}];
+  chart("ch4",R,s4,{xl,tl,fmt:fmt,tf:fmt,label:"Posting changes by "+unit});
+  const dir=(t,f)=>!t?"Not enough "+unit+"s for a trend":Math.abs(t.m)<1e-9?"flat":(t.m>0?"rising ":"falling ")+f(Math.abs(t.m))+" a "+unit;
+  $("cap1").innerHTML=R.length?`<span>Taken out: <b>${esc(dir(s1[0].t,big))}</b></span><span>Returned: <b>${esc(dir(s1[1].t,big))}</b></span>`:"";
+  $("cap2").innerHTML=R.length?`<span>Net: <b>${esc(dir(s2[0].t,big))}</b></span><span>Above zero adds to available stock, below zero takes from it</span>`:"";
+  const e=R[R.length-1];$("cap3").innerHTML=e?`<span>Blocked: <b>${esc(sbig(e.c2)||"$0")}</b></span><span>Quality: <b>${esc(sbig(e.c3)||"$0")}</b></span><span>Change since the first ${unit} shown, from posting changes only</span>`:"";
+  $("cap4").innerHTML=R.length?`<span>Posting changes: <b>${esc(dir(s4[0].t,v=>fmt(Math.round(v*10)/10)))}</b></span>`:"";
+  const E=new Map();for(const x of F){let a=E.get(x.e);if(!a)E.set(x.e,a={n:0,q:0,v:0,dA:0,d2:0,d3:0,u:new Set()});a.n++;a.q+=x.q;a.v+=Math.abs(x.v);a.dA+=x.dA;a.d2+=x.d2;a.d3+=x.d3;a.u.add(x.u)}
+  const from={blk:"A1 to A2",rel:"A2 to A1",qin:"A1 to A3",qout:"A3 to A1",b2q:"A2 to A3",q2b:"A3 to A2",own:"A1 and AA",pn:"Same stock type",same:"Same stock type"};
+  $("tEff").innerHTML=th([["What it did",1],["Stock type",1],["Posting changes"],["Users"],["Units"],["Value moved"],["Effect on available"],["Effect on blocked"],["Effect on quality"]])+"<tbody>"+
+    EORD.filter(k=>E.has(k)).map(k=>{const a=E.get(k);return `<tr class="click" data-eff="${k}"><td>${epill(k)}</td><td class="t">${from[k]}</td><td>${fmt(a.n)}</td><td>${fmt(a.u.size)}</td><td>${fmt(a.q)}</td><td class="n">${esc(money(a.v))}</td>${signed(a.dA)}${signed(a.d2)}${signed(a.d3)}</tr>`}).join("")+"</tbody>";
+  const top=(key,id,head)=>{const G=new Map();for(const x of chg){const k=key(x);let a=G.get(k);if(!a)G.set(k,a={k,d:x.d,n:0,v:0,dA:0});a.n++;a.v+=Math.abs(x.v);a.dA+=x.dA}
+    const A=[...G.values()].sort((a,b)=>b.v-a.v).slice(0,12),mx=A.length?A[0].v:0;
+    $(id).innerHTML=th([[head,1],["Posting changes"],["Value moved"],["Net on available"]])+"<tbody>"+A.map(a=>`<tr class="click" data-q="${esc(a.k)}"><td><b>${esc(a.k)}</b>${id==="tParts"?`<span class="dsc">${esc(a.d)}</span>`:""}</td><td>${fmt(a.n)}</td><td class="n"><span class="meter" style="width:${mx?Math.round(a.v/mx*60):0}px"></span>${esc(money(a.v))}</td>${signed(a.dA)}</tr>`).join("")+"</tbody>"};
+  top(x=>x.p,"tParts","Part number");top(x=>x.b||"(no location)","tBins","Location");
+  $("perHint").textContent="Newest first";
+  $("tPer").innerHTML=th([[per==="month"?"Month":per==="week"?"Week of":"Day",1],["Posting changes"],["Taken out of available"],["Returned to available"],["Net on available"],["Net into blocked"],["Net into quality"],["Running blocked"],["Running quality"]])+"<tbody>"+
+    R.slice().reverse().map(b=>`<tr><td>${esc(plabel(b.k,per).replace("Week of ",""))}</td><td>${fmt(b.n)}</td><td>${esc(money(b.out))}</td><td>${esc(money(b.back))}</td>${signed(b.net)}${signed(b.d2)}${signed(b.d3)}${signed(b.c2)}${signed(b.c3)}</tr>`).join("")+"</tbody>"}
+function byUser(chg){const G=new Map();for(const x of chg){let a=G.get(x.u);if(!a)G.set(x.u,a={u:x.u,n:0,q:0,out:0,back:0,net:0,d2:0,d3:0,first:x.w,last:x.w});
+    a.n++;a.q+=x.q;a.net+=x.dA;if(x.dA<0)a.out-=x.dA;else a.back+=x.dA;a.d2+=x.d2;a.d3+=x.d3;if(x.w<a.first)a.first=x.w;if(x.w>a.last)a.last=x.w}
+  return [...G.values()].sort((a,b)=>(b.out+b.back)-(a.out+a.back))}
+function who(chg){const A=byUser(chg),mx=A.reduce((m,a)=>Math.max(m,a.out+a.back),0);$("cWho").textContent=cnt(A.length,"user");
+  const T=A.reduce((t,a)=>{t.n+=a.n;t.q+=a.q;t.out+=a.out;t.back+=a.back;t.net+=a.net;t.d2+=a.d2;t.d3+=a.d3;return t},{n:0,q:0,out:0,back:0,net:0,d2:0,d3:0});
+  $("tWho").innerHTML=th([["User",1],["Posting changes"],["Units"],["Value moved",1],["Taken out of available"],["Returned to available"],["Net on available"],["Net into blocked"],["Net into quality"],["First"],["Last"]])+"<tbody>"+
+    A.map(a=>`<tr class="click" data-user="${esc(a.u)}"><td><b>${esc(a.u)}</b></td><td>${fmt(a.n)}</td><td>${fmt(a.q)}</td><td class="t"><span class="duo"><i style="background:var(--c-out);width:${mx?a.out/mx*100:0}%"></i><i style="background:var(--c-back);width:${mx?a.back/mx*100:0}%"></i></span>${esc(big(a.out+a.back)||"$0")}</td><td>${esc(money(a.out))}</td><td>${esc(money(a.back))}</td>${signed(a.net)}${signed(a.d2)}${signed(a.d3)}<td>${esc(dstr(a.first))}</td><td>${esc(dstr(a.last))}</td></tr>`).join("")+
+    `<tr class="tot"><td>All users</td><td>${fmt(T.n)}</td><td>${fmt(T.q)}</td><td class="t">${esc(big(T.out+T.back)||"$0")}</td><td>${esc(money(T.out))}</td><td>${esc(money(T.back))}</td>${signed(T.net)}${signed(T.d2)}${signed(T.d3)}<td></td><td></td></tr></tbody>`}
+function logRows(F){const q=S.fQ.trim().toUpperCase();
+  return F.filter(x=>(!S.fEff||(S.fEff==="chg"?x.e!=="same":x.e===S.fEff))&&(!S.fUser||x.u===S.fUser)&&(!q||x.p.includes(q)||x.p2.includes(q)||x.b.includes(q)||x.hu.includes(q)||x.t.includes(q)||x.d.toUpperCase().includes(q)))}
+function log(F){const us=[...new Set(F.map(x=>x.u))].sort();
+  $("fEff").innerHTML=`<option value="">Everything it did</option><option value="chg"${S.fEff==="chg"?" selected":""}>Changed the stock type or part</option>`+EORD.map(k=>`<option value="${k}"${S.fEff===k?" selected":""}>${esc(EFF[k])}</option>`).join("");
+  $("fUser").innerHTML=`<option value="">Every user</option>`+us.map(u=>`<option${S.fUser===u?" selected":""}>${esc(u)}</option>`).join("");
+  if($("fQ").value!==S.fQ)$("fQ").value=S.fQ;
+  const A=logRows(F).reverse(),tot=A.reduce((t,x)=>t+x.dA,0);$("cLog").textContent=fmt(A.length);$("logHint").textContent="Net on available "+(smon(tot)||"$0")+" · newest first";
+  $("tLog").innerHTML=th([["Confirmed",1],["User",1],["Part number",1],["Location",1],["Handling unit",1],["Quantity"],["From",1],["To",1],["What it did",1],["Unit cost"],["Value"],["Effect on available"],["Task",1]])+"<tbody>"+
+    A.slice(0,S.show).map(x=>`<tr><td>${esc(stamp(x.w))}</td><td class="t">${esc(x.u)}</td><td class="t"><b>${esc(x.p)}</b>${x.p2?" to <b>"+esc(x.p2)+"</b>":""}<br><span style="color:var(--faint)">${esc(x.d)}</span></td><td class="t">${esc(x.b)}</td><td class="t">${esc(x.hu)}</td><td>${fmt(x.q)}</td><td class="t">${esc(tname(x.a))}</td><td class="t">${esc(tname(x.z))}</td><td class="t">${epill(x.e)}</td><td>${x.c==null?'<span class="pill p2">No cost</span>':esc(money(x.c))}</td><td class="n">${x.nc?"":esc(money(x.v))}</td>${signed(x.dA)}<td class="t">${esc(x.t)}</td></tr>`).join("")+"</tbody>";
+  $("moreBtn").hidden=A.length<=S.show;$("moreBtn").textContent="Show "+fmt(Math.min(MAX_SHOW,A.length-S.show))+" more of "+fmt(A.length)}
+function hold(){const h=S.M.H[S.hold],nm=S.hold==="A2"?"blocked":"quality",C=h.closed,O=h.still;
+  const days=C.map(c=>c.days).sort((a,b)=>a-b),med=days.length?days[Math.floor(days.length/2)]:0,avg=days.length?days.reduce((a,b)=>a+b,0)/days.length:0;
+  const vC=C.reduce((t,c)=>t+(c.v||0),0),vO=O.reduce((t,c)=>t+(c.v||0),0),old=O.filter(o=>o.days>30);
+  $("holdHint").textContent="Each posting change into "+nm+" stock is linked to the posting change that later took the same handling unit and part number out of it. This uses the whole file, not the date filter. Age is counted to the last line in the file, "+stamp(S.M.last)+".";
+  const t=(k,v,cls)=>`<div${cls?` class="${cls}"`:""}><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
+  $("holdTiles").innerHTML=t("Released after a hold",fmt(C.length),"ok")+t("Value released",big(vC)||"$0","ok")+t("Typical days on hold",(Math.round(med*10)/10).toFixed(1))+t("Average days on hold",(Math.round(avg*10)/10).toFixed(1))
+    +t("Still on hold",fmt(O.length),"p2")+t("Value still on hold",big(vO)||"$0","p2")+t("On hold over 30 days",fmt(old.length),old.length?"p1":"")+t("Releases with no hold in the file",fmt(h.orphan));
+  $("cOpen").textContent=fmt(O.length);$("cClosed").textContent=fmt(C.length);
+  $("tOpen").innerHTML=th([["Put on hold",1],["By",1],["Part number",1],["Location",1],["Handling unit",1],["Quantity"],["Value"],["Days on hold"]])+"<tbody>"+
+    O.slice(0,MAX_SHOW).map(o=>`<tr${o.days>30?' class="hot"':""}><td>${esc(stamp(o.w))}</td><td class="t">${esc(o.u)}</td><td class="t"><b>${esc(o.p)}</b> <span style="color:var(--faint)">${esc(o.d)}</span></td><td class="t">${esc(o.b)}</td><td class="t">${esc(o.hu)}</td><td>${fmt(o.q)}</td><td class="n">${o.v==null?'<span class="pill p2">No cost</span>':esc(money(o.v))}</td><td>${fmt(Math.round(o.days*10)/10)}</td></tr>`).join("")+"</tbody>"
+    +(O.length>MAX_SHOW?`<tfoot><tr><td colspan="8" style="text-align:left;color:var(--faint)">Showing the oldest ${MAX_SHOW} of ${fmt(O.length)}. The Excel export has them all.</td></tr></tfoot>`:"");
+  $("tClosed").innerHTML=th([["Part number",1],["Handling unit",1],["Quantity"],["Value"],["Put on hold",1],["By",1],["Released",1],["By",1],["Released to",1],["Days on hold"]])+"<tbody>"+
+    C.slice(0,MAX_SHOW).map(c=>`<tr><td><b>${esc(c.p)}</b> <span style="color:var(--faint)">${esc(c.d)}</span></td><td class="t">${esc(c.hu)}</td><td>${fmt(c.q)}</td><td class="n">${c.v==null?'<span class="pill p2">No cost</span>':esc(money(c.v))}</td><td class="t">${esc(stamp(c.w1))}</td><td class="t">${esc(c.u1)}</td><td class="t">${esc(stamp(c.w2))}</td><td class="t">${esc(c.u2)}</td><td class="t">${esc(tname(c.to))}</td><td>${fmt(Math.round(c.days*10)/10)}</td></tr>`).join("")+"</tbody>"
+    +(C.length>MAX_SHOW?`<tfoot><tr><td colspan="10" style="text-align:left;color:var(--faint)">Showing the longest ${MAX_SHOW} of ${fmt(C.length)}. The Excel export has them all.</td></tr></tfoot>`:"")}
+function files(){const m=S.meta,M=S.M;
+  $("files").innerHTML=`<div class="${S.lines.length?"ok":""}"><b>Posting change export</b><span>${S.lines.length?esc(m.file)+" · "+cnt(m.lines,"line")+" · "+cnt(M?M.P.length:0,"posting change")+" kept, "+cnt(m.skipT||0,"posting change")+" with no location and no change left out":"Not loaded"}</span></div>`
+    +`<div class="${S.cost.size?"ok":""}"><b>Cost file</b><span>${S.cost.size?esc(m.cost||"")+" · "+cnt(S.cost.size,"part number")+" with a unit cost":"Not loaded, so every value is zero"}</span></div>`;
+  const U=M?M.U:[];$("cUn").textContent=fmt(U.length);
+  $("tUn").innerHTML=U.length?th([["Line",1],["Task",1],["Confirmed",1],["User",1],["Part number",1],["Source location",1],["Destination location",1],["Quantity"],["Stock type",1],["Handling unit",1]])+"<tbody>"+
+    U.slice(0,MAX_SHOW).map(([s,l])=>`<tr><td>${s}</td><td class="t">${esc(l[0])}</td><td class="t">${esc(stamp(l[1]))}</td><td class="t">${esc(l[2])}</td><td class="t">${esc(l[3])}</td><td class="t">${esc(l[5])}</td><td class="t">${esc(l[6])}</td><td>${fmt(l[7])}</td><td class="t">${esc(l[8])}</td><td class="t">${esc(l[9])}</td></tr>`).join("")+"</tbody>":'<tbody><tr><td style="color:var(--muted)">Every line found its other half.</td></tr></tbody>'}
+
+/* ---------- events ---------- */
+const pick=(id,key,after)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;S[key]=b.dataset.v;if(after)after();render()});
+pick("views","view");pick("rangeSeg","range",()=>S.show=MAX_SHOW);pick("typeSeg","type",()=>S.show=MAX_SHOW);pick("perSeg","per");pick("holdSeg","hold");
+$("fEff").addEventListener("change",e=>{S.fEff=e.target.value;S.show=MAX_SHOW;render()});
+$("fUser").addEventListener("change",e=>{S.fUser=e.target.value;S.show=MAX_SHOW;render()});
+let qT;$("fQ").addEventListener("input",e=>{S.fQ=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{S.show=MAX_SHOW;log(shown())},200)});
+$("moreBtn").addEventListener("click",()=>{S.show+=MAX_SHOW;log(shown())});
+$("tWho").addEventListener("click",e=>{const r=e.target.closest("tr[data-user]");if(!r)return;S.fUser=r.dataset.user;S.fEff="chg";S.fQ="";S.view="log";S.show=MAX_SHOW;render();scrollTo(0,0)});
+$("tEff").addEventListener("click",e=>{const r=e.target.closest("tr[data-eff]");if(!r)return;S.fEff=r.dataset.eff;S.fUser="";S.fQ="";S.view="log";S.show=MAX_SHOW;render();scrollTo(0,0)});
+["tParts","tBins"].forEach(id=>$(id).addEventListener("click",e=>{const r=e.target.closest("tr[data-q]");if(!r||r.dataset.q[0]==="(")return;S.fQ=r.dataset.q;S.fEff="chg";S.fUser="";S.view="log";S.show=MAX_SHOW;render();scrollTo(0,0)}));
+
+/* ---------- loading ---------- */
+async function loadFiles(list){if(!list||!list.length||!S.canEdit)return;const kinds=[];S.busy="Reading "+(list.length===1?list[0].name:list.length+" files")+"…";render();await new Promise(r=>setTimeout(r,30));const out=[];let got=false;
+  for(const f of list){try{const x=readFile(new Uint8Array(await f.arrayBuffer()));
+      if(x.kind==="cost"){S.cost=new Map();setCost(x.rows);S.meta.cost=f.name;kinds.push("cost");out.push(f.name+": "+cnt(S.cost.size,"part number")+" with a unit cost.");got=true}
+      else{const k=keep(x.rows);S.lines=k.lines;S.meta=Object.assign({},S.meta,{file:f.name,lines:k.n,skipT:k.skipT,skipL:k.skipL,first:k.first,last:k.last,at:Date.now(),byName:S.myName});S.sample=false;kinds.push("lines");out.push(f.name+": "+cnt(k.n,"line")+" read.");got=true}}
+    catch(e){out.push(f.name+(e.message==="empty"?" has no lines.":e.message==="notype"?" has no Stock Type column, so the posting changes cannot be told apart. Add that column to the SAP layout and export again.":e.message==="nopost"?" has no posting change lines.":" is not a posting change export or a cost file, so it was not used."))}}
+  S.busy="";if(got){build();S.view=!S.M?"data":kinds.includes("lines")?"over":S.view;persist(kinds)}render();toast(out.join(" "),10000)}
+$("fileIn").addEventListener("change",e=>{loadFiles([...e.target.files]);e.target.value=""});
+$("fileIn2").addEventListener("change",e=>{loadFiles([...e.target.files]);e.target.value=""});
+const db=$("dropbox");["dragenter","dragover"].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();db.classList.add("over")}));
+["dragleave","drop"].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();db.classList.remove("over")}));
+document.addEventListener("drop",e=>{if(e.dataTransfer&&e.dataTransfer.files.length)loadFiles([...e.dataTransfer.files])});
+/*STORE*/
+/* ---------- Excel ---------- */
+async function saveXlsx(wb,name){const buf=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
+  if(!window.claude||!window.claude.use){try{XLSX.writeFile(wb,name,{compression:true});return true}catch(_){return false}}
+  try{const dl=await window.claude.use("downloads");if(!dl){toast("Saving files is not available in this view. Open the page on claude.ai in a browser.");return false}
+    await dl.save({filename:name,data:new Uint8Array(buf)});return true}
+  catch(er){toast(er&&er.code==="declined"?"The file was not saved.":"The file could not be saved here.");return false}}
+const xd=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4):"";
+$("xlsBtn").addEventListener("click",async()=>{const M=S.M;if(!M)return;const F=shown(),chg=F.filter(x=>x.e!=="same"),r2=v=>Math.round((+v||0)*100)/100;
+  const wb=XLSX.utils.book_new(),add=(name,aoa,cols)=>{const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"m/d/yyyy h:mm"});ws["!cols"]=cols.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,name)};
+  let out=0,back=0,net=0,d2=0,d3=0;for(const x of chg){net+=x.dA;if(x.dA<0)out-=x.dA;else back+=x.dA;d2+=x.d2;d3+=x.d3}
+  const rg={all:"All dates",90:"Last 90 days",30:"Last 30 days"}[S.range],ty={all:"All stock types",A2:"Blocked (A2)",A3:"Quality (A3)"}[S.type];
+  add("Summary",[["CEVA Logistics · Posting change value"],[S.sample?"Sample data (sandbox)":S.hosted?"CEVA Ops":"Sandbox"],[],["Posting change export",S.meta.file],["Cost file",S.meta.cost||"none"],["Dates in the file",dstr(S.meta.first)+" to "+dstr(S.meta.last)],["Shown",rg+", "+ty],["Workbook made",stamp(Date.now())],[],
+    ["Posting changes matched",F.length],["Changed the stock type or part",chg.length],["Value taken out of available",r2(out)],["Value returned to available",r2(back)],["Net effect on available",r2(net)],["Net into blocked (A2)",r2(d2)],["Net into quality (A3)",r2(d3)],["Lines not matched",M.U.length],["Posting changes left out (no location, no change)",S.meta.skipT||0],[],
+    ["Value is quantity x unit cost. Net figures are what posting changes did in the dates shown, not the SAP stock balance."]],[46,44]);
+  add("Posting changes",[["Confirmed","User","Part number","New part number","Description","Location","Handling unit","Quantity","From stock type","To stock type","What it did","Unit cost","Value","Effect on available","Effect on blocked","Effect on quality","Process type","Warehouse task"]].concat(
+    F.map(x=>[xd(x.w),x.u,x.p,x.p2,x.d,x.b,x.hu,x.q,x.a,x.z,EFF[x.e],x.c==null?"":x.c,x.nc?"":r2(x.v),r2(x.dA),r2(x.d2),r2(x.d3),x.pt,x.t])),[17,15,17,17,34,15,14,10,10,10,24,11,14,16,16,16,10,15]);
+  add("By user",[["User","Posting changes","Units","Taken out of available","Returned to available","Net on available","Net into blocked","Net into quality","First","Last"]].concat(byUser(chg).map(a=>[a.u,a.n,a.q,r2(a.out),r2(a.back),r2(a.net),r2(a.d2),r2(a.d3),xd(a.first),xd(a.last)])),[16,14,12,20,20,18,18,18,17,17]);
+  ["week","month"].forEach(per=>add(per==="week"?"By week":"By month",[[per==="week"?"Week of":"Month","Posting changes","Taken out of available","Returned to available","Net on available","Net into blocked","Net into quality","Running blocked","Running quality"]].concat(
+    periods(F,per).map(b=>[per==="week"?xd(b.k):plabel(b.k,per),b.n,r2(b.out),r2(b.back),r2(b.net),r2(b.d2),r2(b.d3),r2(b.c2),r2(b.c3)])),[14,14,20,20,18,18,18,18,18]));
+  [["A2","blocked"],["A3","quality"]].forEach(([k,nm])=>{const h=M.H[k];
+    add("Still "+nm,[["Put on hold","By","Part number","Description","Location","Handling unit","Quantity","Value","Days on hold"]].concat(h.still.map(o=>[xd(o.w),o.u,o.p,o.d,o.b,o.hu,o.q,o.v==null?"":r2(o.v),Math.round(o.days*10)/10])),[17,15,17,34,15,14,10,14,12]);
+    add("Released from "+nm,[["Part number","Description","Handling unit","Quantity","Value","Put on hold","By","Released","By","Released to","Days on hold"]].concat(h.closed.map(c=>[c.p,c.d,c.hu,c.q,c.v==null?"":r2(c.v),xd(c.w1),c.u1,xd(c.w2),c.u2,c.to,Math.round(c.days*10)/10])),[17,34,14,10,14,17,15,17,15,12,12])});
+  add("Not matched",[["Line","Warehouse task","Confirmed","User","Part number","Source location","Destination location","Quantity","Stock type","Handling unit"]].concat(M.U.map(([s,l])=>[s,l[0],xd(l[1]),l[2],l[3],l[5],l[6],l[7],l[8],l[9]])),[10,15,17,15,17,16,18,10,10,14]);
+  if(await saveXlsx(wb,"CEVA Posting Change Value "+new Date().toISOString().slice(0,10)+".xlsx"))toast("Workbook saved.")});
+addEventListener("claude:export",e=>{try{e.detail.setRows("#tLog",logRows(shown()).reverse().map(x=>({Confirmed:stamp(x.w),User:x.u,"Part number":x.p+(x.p2?" to "+x.p2:""),Location:x.b,"Handling unit":x.hu,Quantity:String(x.q),From:x.a,To:x.z,"What it did":EFF[x.e],Value:x.nc?"":money(x.v),"Effect on available":smon(x.dA)||"$0",Task:x.t})))}catch(_){}});
+
+/*BOOT*/
+</script>
+</body>
+</html>

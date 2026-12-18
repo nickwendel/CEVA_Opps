@@ -23,6 +23,12 @@ The repository is public. Never commit site data, names or exports here; data li
   White Collar group and admins only (`ONLY` in `assets/access.js`, and the same check in the security rules), and saves to
   the `w2wc` collection. It holds two warehouses (US04 components, US06 finished goods), each with its own baseline, counts and sign-offs, and prints a 4 x 2 inch counted label per handling unit and location. A sub tab with `page` shows a page of this repository in a frame. `w2w-control/index.html` is built:
   change the files in `w2w-control/source/` and run `node w2w-control/source/build.js hosted .`.
+- `posting-changes/` is Posting change value (Inventory tab): it reads the SAP posting change export (the warehouse task list
+  with the Stock Type column), matches the two lines of each posting change, prices it with the unit cost and shows who made
+  it and what it did to available, blocked and quality stock, with trend charts, a list by user, the full log and the stock
+  put on hold and later released. It lives only in this app, is open to the CEVA White Collar group and admins only, and
+  saves to the `postchg` collection (a new export replaces the saved one). `posting-changes/index.html` is built: change the
+  files in `posting-changes/source/` and run `node posting-changes/source/build.js hosted .`.
 - `assets/w2w-status.js` draws that tool's file cards on Admin, File status, beside the daily files. A sub tab with `panels`
   shows app panels on a page of their own.
 - `assets/app.css` is the shared look: the standard dark look of the CEVA tools.
