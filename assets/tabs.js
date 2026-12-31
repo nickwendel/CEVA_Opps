@@ -29,6 +29,7 @@ export const TABS = [
     { id: "parts", key: "parts", name: "Part number lookup", legacy: "parts/", desc: "Search the customer part number report." },
     { id: "resolution", key: "cyclecount", name: "Cycle count resolution", legacy: "cycle-counts/", desc: "First pass accuracy, recounts and how variances end." },
     { id: "requests", key: "countreq", name: "Cycle count requests", legacy: "count-requests/", desc: "Ask for a count and follow it to the result." },
+    { id: "location-count", key: "loccount", name: "Location count", legacy: "location-count/", desc: "Count by location: sheets with only the locations, enter what was found, issues against the system." },
     { id: "wall-to-wall", key: "w2w", name: "Wall to wall inventory", legacy: "wall-to-wall/", desc: "Full physical inventory: count sheets, control center and close out." },
     { id: "count-control", key: "w2wctl", name: "Wall to wall count control", page: "w2w-control/", desc: "The control book beside the SAP count: progress, value, variances, reconciliation, Lenovo’s open actions and the audit file. CEVA White Collar and admins only." },
     { id: "posting-changes", key: "postchg", name: "Posting change value", page: "posting-changes/", desc: "The two lines of each SAP posting change matched: who made it, its value and what it did to available, blocked and quality stock, with trends over time. CEVA White Collar and admins only." }
